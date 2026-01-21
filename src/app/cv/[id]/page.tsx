@@ -1,0 +1,58 @@
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { notFound, redirect } from "next/navigation";
+import CVDetailView from "@/components/cv/CVDetailView";
+
+interface PageProps {
+  params: {
+    id: string;
+  };
+}
+
+export default async function CVDetailPage({ params }: PageProps) {
+  const session = await getServerSession(authOptions);
+
+  if (!session || !session.user) {
+    redirect("/login");
+  }
+
+  const cv = await prisma.cV.findUnique({
+    where: { id: params.id },
+    include: {
+      analyses: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
+      skills: {
+        include: {
+          skill: true,
+        },
+      },
+      matches: {
+        orderBy: { overallScore: "desc" },
+        include: {
+          job: {
+            include: {
+              company: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!cv) {
+    notFound();
+  }
+
+  if (cv.userId !== (session.user as any).id) {
+    // For now, strict ownership check.
+    // Later, employers might view candidates if public.
+    if (!cv.isPublic) {
+      return <div>Access Denied</div>;
+    }
+  }
+
+  return <CVDetailView cv={cv} />;
+}

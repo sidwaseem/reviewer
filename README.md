@@ -1,0 +1,139 @@
+# Reviewer - AI-Powered CV Review Application
+
+Reviewer is a comprehensive platform connecting job seekers and employers, featuring AI-powered CV analysis, job matching, and streamlined application management.
+
+## Features
+
+- **Job Board**: Search and filter jobs by keywords, location, and type.
+- **User Profiles**: Manage personal details, professional headlines, and bios.
+- **Company Management**: Create and manage company profiles.
+- **CV Analysis**: AI-driven insights for CV improvement (integration with OpenAI).
+- **Notifications**: Real-time updates for job applications and matches.
+
+## Prerequisites
+
+Ensure you have the following installed on your machine:
+
+- [Node.js](https://nodejs.org/) (v18 or higher recommended)
+- [Docker](https://www.docker.com/) & Docker Compose (for the database)
+- npm, yarn, or pnpm
+
+## Getting Started
+
+### 1. Clone the Repository
+
+```bash
+git clone <repository-url>
+cd Reviewer
+```
+
+### 2. Environment Setup
+
+Copy the example environment file (or create one) based on the configuration below:
+
+```bash
+# Create .env file
+touch .env
+```
+
+Add the following variables to your `.env` file:
+
+```env
+# Database Configuration (PostgreSQL)
+POSTGRES_USER=user
+POSTGRES_PASSWORD=password
+POSTGRES_DB=reviewer
+DATABASE_URL="postgresql://user:password@localhost:5432/reviewer?schema=public"
+
+# NextAuth / Authentication
+NEXTAUTH_SECRET="your-secret-key"
+NEXTAUTH_URL="http://localhost:3000"
+
+# AI Configuration
+OPENAI_API_KEY="your-openai-api-key"
+OPENAI_MODEL="gpt-4-turbo-preview"
+```
+
+### 3. Database Setup (Docker)
+
+We use Docker to run the PostgreSQL database.
+
+**Start the Database:**
+```bash
+docker compose up -d
+```
+This will start a PostgreSQL container listening on port `5432`.
+
+**Check Container Status:**
+```bash
+docker ps
+```
+
+**Stop the Database:**
+```bash
+docker compose down
+```
+
+**View Database Logs:**
+```bash
+docker compose logs -f
+```
+
+### 4. Install Dependencies & Setup Prisma
+
+Once the database is running, install the project dependencies and set up the database schema.
+
+```bash
+# Install dependencies
+npm install
+
+# Generate Prisma Client
+npx prisma generate
+
+# Push schema to the database
+npx prisma db push
+```
+
+To visualize and manage your data, you can use Prisma Studio:
+```bash
+npx prisma studio
+```
+
+## Running the Application
+
+### Development Mode
+
+Run the development server:
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+
+### Production Build
+
+To build and start the application for production:
+
+```bash
+npm run build
+npm start
+```
+
+## Project Structure
+
+- `src/app`: Next.js App Router pages and API routes.
+- `src/components`: Reusable UI components.
+- `src/lib`: Utility functions, Prisma client, and configurations.
+- `prisma`: Database schema and migrations.
+- `docs`: Project documentation.
+
+## Common Commands Summary
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start development server |
+| `docker compose up -d` | Start PostgreSQL database |
+| `npx prisma db push` | Sync schema with database |
+| `npx prisma studio` | Open database GUI |
+| `npm run lint` | Run code linter |

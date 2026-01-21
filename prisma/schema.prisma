@@ -1,0 +1,815 @@
+// =============================================================================
+// AI-Powered CV Review Application - Database Schema
+// =============================================================================
+// This Prisma schema defines the complete data model for the CV Review platform.
+// It supports job seekers uploading CVs, employers posting jobs, and AI-powered
+// matching and analysis between candidates and positions.
+//
+// Database: PostgreSQL
+// ORM: Prisma
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// ENUMS - Type definitions for constrained fields
+// =============================================================================
+
+// =============================================================================
+// USER MODEL - Core user entity for authentication and profile
+// =============================================================================
+
+/// User represents both job seekers and employers on the platform.
+/// Authentication, profile data, and relationships to other entities.
+model User {
+  id              String        @id @default(cuid())
+
+  // Authentication fields
+  email           String        @unique
+  emailVerified   DateTime?     // Null until email is verified
+  passwordHash    String?       // Null for OAuth-only accounts
+  authProvider    String        @default("EMAIL")
+
+  // Profile information
+  firstName       String
+  lastName        String
+  phone           String?
+  avatarUrl       String?       // Profile picture URL
+  role            String        @default("JOB_SEEKER")
+
+  // Job seeker specific fields (nullable for employers)
+  headline        String?       // Professional headline (e.g., "Senior Software Engineer")
+  bio             String?         // Extended biography
+  location        String?       // Current location
+  linkedInUrl     String?
+  githubUrl       String?
+  portfolioUrl    String?
+
+  // Employer specific fields (nullable for job seekers)
+  companyId       String?
+  company         Company?      @relation(fields: [companyId], references: [id])
+  jobTitle        String?       // Job title at the company
+
+  // Account status
+  isActive        Boolean       @default(true)
+  lastLoginAt     DateTime?
+
+  // Soft delete support
+  deletedAt       DateTime?
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  // Relations
+  cvs             CV[]          // Job seeker's uploaded CVs
+  jobs            Job[]         // Employer's posted jobs
+  sessions        Session[]     // Active login sessions
+  notifications   Notification[]
+  applications    Application[] // User's applications
+
+  // Indexes for common queries
+  @@index([email])
+  @@index([role])
+  @@index([companyId])
+  @@index([isActive, role])
+  @@index([createdAt])
+
+  @@map("users")
+}
+
+// =============================================================================
+// SESSION MODEL - User authentication sessions
+// =============================================================================
+
+/// Session tracks active user login sessions for security and management
+model Session {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  token         String    @unique  // Session token for authentication
+  refreshToken  String?   @unique  // Optional refresh token for token renewal
+
+  userAgent     String?   // Browser/client information
+  ipAddress     String?   // IP address for security logging
+
+  expiresAt     DateTime  // Session expiration time
+  createdAt     DateTime  @default(now())
+
+  @@index([userId])
+  @@index([token])
+  @@index([expiresAt])
+
+  @@map("sessions")
+}
+
+// =============================================================================
+// COMPANY MODEL - Employer organization data
+// =============================================================================
+
+/// Company represents employer organizations that post jobs
+model Company {
+  id              String    @id @default(cuid())
+
+  // Company information
+  name            String
+  slug            String    @unique  // URL-friendly identifier
+  description     String?   
+  industry        String?
+  size            String?   // e.g., "1-10", "11-50", "51-200", "201-500", "500+"
+  foundedYear     Int?
+
+  // Contact and location
+  website         String?
+  email           String?
+  phone           String?
+  address         String?
+  city            String?
+  state           String?
+  country         String?
+  postalCode      String?
+
+  // Branding
+  logoUrl         String?
+  bannerUrl       String?
+  brandColor      String?   // Hex color for branding
+
+  // Verification status
+  isVerified      Boolean   @default(false)
+  verifiedAt      DateTime?
+
+  // Timestamps
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  // Relations
+  employees       User[]    // Users associated with this company
+  jobs            Job[]     // Jobs posted by this company
+
+  @@index([name])
+  @@index([slug])
+  @@index([industry])
+  @@index([isVerified])
+
+  @@map("companies")
+}
+
+// =============================================================================
+// CV MODEL - Resume/CV documents and parsed data
+// =============================================================================
+
+/// CV represents uploaded resume documents with parsed content and metadata.
+/// Stores both the original file reference and extracted structured data.
+model CV {
+  id              String      @id @default(cuid())
+
+  // Owner relationship
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // File information
+  fileName        String      // Original filename
+  fileUrl         String      // Cloud storage URL
+  fileSize        Int         // File size in bytes
+  mimeType        String      // e.g., "application/pdf", "application/msword"
+
+  // Processing status
+  status          String      @default("UPLOADED")
+  statusMessage   String?     // Error message or status details
+  processedAt     DateTime?   // When parsing completed
+
+  // Parsed content (structured data extracted from CV)
+  title           String?     // CV title or professional headline
+  summary         String?       // Professional summary/objective
+
+  // Parsed contact information
+  parsedEmail     String?
+  parsedPhone     String?
+  parsedLocation  String?
+  parsedLinkedIn  String?
+
+  // Raw text content for full-text search
+  rawText         String?     
+
+  // Structured JSON data (flexible schema for varying CV formats)
+  parsedData      String?       // Complete parsed data structure
+
+  // CV metadata
+  isPrimary       Boolean     @default(false)  // User's primary/default CV
+  isPublic        Boolean     @default(false)  // Visible to employers
+
+  // Soft delete
+  deletedAt       DateTime?
+
+  // Timestamps
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  // Relations
+  skills          CVSkill[]           // Skills extracted from this CV
+  experiences     Experience[]        // Work experience entries
+  educations      Education[]         // Education history
+  certifications  Certification[]     // Professional certifications
+  analyses        Analysis[]          // AI-generated analyses
+  jobMatches      JobMatch[]          // Matches with job postings
+  applications    Application[]       // Applications submitted with this CV
+
+  @@index([userId])
+  @@index([status])
+  @@index([isPrimary])
+  @@index([isPublic])
+  @@index([createdAt])
+  @@index([userId, isPrimary])
+
+  @@map("cvs")
+}
+
+// =============================================================================
+// SKILL MODEL - Master skill database
+// =============================================================================
+
+/// Skill represents a standardized skill in the system's taxonomy.
+/// Used for matching CVs to jobs and skill-based searching.
+model Skill {
+  id              String        @id @default(cuid())
+
+  // Skill identification
+  name            String        @unique
+  slug            String        @unique  // URL-friendly identifier
+
+  // Categorization
+  category        String?       // e.g., "Programming", "Design", "Management"
+  subcategory     String?       // e.g., "Frontend", "Backend", "DevOps"
+
+  // Metadata
+  description     String?       
+  isVerified      Boolean       @default(false)  // Admin-verified skill
+
+  // Related skills for recommendations
+  parentSkillId   String?
+  parentSkill     Skill?        @relation("SkillHierarchy", fields: [parentSkillId], references: [id])
+  childSkills     Skill[]       @relation("SkillHierarchy")
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  // Relations
+  cvSkills        CVSkill[]     // CVs that include this skill
+  jobSkills       JobSkill[]    // Jobs that require this skill
+
+  @@index([name])
+  @@index([slug])
+  @@index([category])
+  @@index([category, subcategory])
+  @@index([isVerified])
+
+  @@map("skills")
+}
+
+// =============================================================================
+// CV SKILL MODEL - Junction table for CV-Skill relationship
+// =============================================================================
+
+/// CVSkill represents a skill extracted from a specific CV with proficiency level.
+/// Enables many-to-many relationship between CVs and Skills with additional metadata.
+model CVSkill {
+  id              String        @id @default(cuid())
+
+  // Relationships
+  cvId            String
+  cv              CV            @relation(fields: [cvId], references: [id], onDelete: Cascade)
+  skillId         String
+  skill           Skill         @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  // Skill details for this CV
+  level           String        @default("INTERMEDIATE")
+  yearsOfExperience Float?      // Years of experience with this skill
+
+  // AI-extracted metadata
+  confidence      Float?        // AI confidence score (0-1) for extraction accuracy
+  mentions        Int           @default(1)  // Number of times mentioned in CV
+  context         String?            // Context where skill was mentioned
+
+  // Whether this skill was manually added/verified by the user
+  isVerified      Boolean       @default(false)
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  // Ensure unique skill per CV
+  @@unique([cvId, skillId])
+
+  @@index([cvId])
+  @@index([skillId])
+  @@index([level])
+
+  @@map("cv_skills")
+}
+
+// =============================================================================
+// EXPERIENCE MODEL - Work experience entries from CVs
+// =============================================================================
+
+/// Experience represents a work history entry extracted from a CV
+model Experience {
+  id              String        @id @default(cuid())
+
+  // Parent CV
+  cvId            String
+  cv              CV            @relation(fields: [cvId], references: [id], onDelete: Cascade)
+
+  // Job details
+  jobTitle        String
+  companyName     String
+  location        String?
+
+  // Employment period
+  startDate       DateTime?
+  endDate         DateTime?     // Null if current position
+  isCurrent       Boolean       @default(false)
+
+  // Description
+  description     String?       
+  achievements    String?      // JSON array of key achievements
+
+  // Employment classification
+  employmentType  String?
+
+  // Order for display (0 = most recent)
+  displayOrder    Int           @default(0)
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([cvId])
+  @@index([companyName])
+  @@index([startDate])
+
+  @@map("experiences")
+}
+
+// =============================================================================
+// EDUCATION MODEL - Education history from CVs
+// =============================================================================
+
+/// Education represents an educational background entry from a CV
+model Education {
+  id              String        @id @default(cuid())
+
+  // Parent CV
+  cvId            String
+  cv              CV            @relation(fields: [cvId], references: [id], onDelete: Cascade)
+
+  // Institution details
+  institution     String
+  location        String?
+
+  // Degree information
+  degree          String?       // e.g., "Bachelor's", "Master's", "PhD"
+  fieldOfStudy    String?       // e.g., "Computer Science", "Business Administration"
+
+  // Period
+  startDate       DateTime?
+  endDate         DateTime?
+  isCompleted     Boolean       @default(true)
+
+  // Additional details
+  gpa             Float?
+  honors          String?       // e.g., "Magna Cum Laude", "With Distinction"
+  activities      String?      // JSON array of extracurricular activities
+  description     String?       
+
+  // Order for display
+  displayOrder    Int           @default(0)
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([cvId])
+  @@index([institution])
+  @@index([degree])
+
+  @@map("educations")
+}
+
+// =============================================================================
+// CERTIFICATION MODEL - Professional certifications from CVs
+// =============================================================================
+
+/// Certification represents professional certifications and credentials
+model Certification {
+  id              String        @id @default(cuid())
+
+  // Parent CV
+  cvId            String
+  cv              CV            @relation(fields: [cvId], references: [id], onDelete: Cascade)
+
+  // Certification details
+  name            String
+  issuingOrg      String        // Issuing organization
+  credentialId    String?       // Certification ID/number
+  credentialUrl   String?       // Verification URL
+
+  // Validity period
+  issueDate       DateTime?
+  expiryDate      DateTime?
+  isExpired       Boolean       @default(false)
+
+  // Description
+  description     String?       
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([cvId])
+  @@index([name])
+  @@index([issuingOrg])
+
+  @@map("certifications")
+}
+
+// =============================================================================
+// JOB MODEL - Job postings from employers
+// =============================================================================
+
+/// Job represents a job posting created by an employer
+model Job {
+  id              String          @id @default(cuid())
+
+  // Ownership
+  employerId      String
+  employer        User            @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  companyId       String?
+  company         Company?        @relation(fields: [companyId], references: [id])
+
+  // Basic information
+  title           String
+  slug            String          @unique
+  description     String          
+
+  // Employment details
+  employmentType  String          @default("FULL_TIME")
+  experienceLevel String?         // e.g., "Entry", "Mid", "Senior", "Lead"
+
+  // Location
+  location        String?
+  isRemote        Boolean         @default(false)
+  remoteType      String?         // e.g., "Fully Remote", "Hybrid", "Remote-first"
+
+  // Compensation
+  salaryMin       Int?
+  salaryMax       Int?
+  salaryCurrency  String          @default("USD")
+  salaryPeriod    String          @default("yearly")  // "hourly", "monthly", "yearly"
+  showSalary      Boolean         @default(true)
+  benefits        String?        // JSON array of benefits
+
+  // Requirements
+  requirements    String?         
+  responsibilities String?        
+  qualifications  String?         
+
+  // Application details
+  applicationUrl  String?         // External application URL (if any)
+  applicationEmail String?        // Email for applications
+
+  // Status and visibility
+  status          String          @default("DRAFT")
+  publishedAt     DateTime?
+  expiresAt       DateTime?
+
+  // Tracking
+  viewCount       Int             @default(0)
+  applicationCount Int            @default(0)
+
+  // Soft delete
+  deletedAt       DateTime?
+
+  // Timestamps
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  // Relations
+  skills          JobSkill[]      // Required skills
+  matches         JobMatch[]      // Candidate matches
+  applications    Application[]   // Formal applications
+
+  @@index([employerId])
+  @@index([companyId])
+  @@index([status])
+  @@index([slug])
+  @@index([employmentType])
+  @@index([isRemote])
+  @@index([status, publishedAt])
+  @@index([location])
+  @@index([createdAt])
+
+  @@map("jobs")
+}
+
+// =============================================================================
+// JOB SKILL MODEL - Junction table for Job-Skill relationship
+// =============================================================================
+
+/// JobSkill represents a skill required for a specific job posting
+model JobSkill {
+  id              String        @id @default(cuid())
+
+  // Relationships
+  jobId           String
+  job             Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  skillId         String
+  skill           Skill         @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  // Requirement details
+  isRequired      Boolean       @default(true)   // Required vs nice-to-have
+  minimumLevel    String        @default("INTERMEDIATE")
+  yearsRequired   Int?          // Minimum years of experience
+
+  // Priority for matching algorithm (higher = more important)
+  priority        Int           @default(1)
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  // Ensure unique skill per job
+  @@unique([jobId, skillId])
+
+  @@index([jobId])
+  @@index([skillId])
+  @@index([isRequired])
+
+  @@map("job_skills")
+}
+
+// =============================================================================
+// JOB MATCH MODEL - AI-generated matches between CVs and jobs
+// =============================================================================
+
+/// JobMatch represents an AI-generated match between a candidate's CV and a job posting.
+/// Tracks the matching score, status through the hiring pipeline, and interaction history.
+model JobMatch {
+  id              String        @id @default(cuid())
+
+  // Relationships
+  cvId            String
+  cv              CV            @relation(fields: [cvId], references: [id], onDelete: Cascade)
+  jobId           String
+  job             Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  // Match scoring
+  overallScore    Float         // Overall match score (0-100)
+  skillScore      Float?        // Score based on skill match
+  experienceScore Float?        // Score based on experience match
+  educationScore  Float?        // Score based on education match
+
+  // Detailed match data (AI-generated insights)
+  matchDetails    String?         // Detailed breakdown of match factors
+  strengths       String?      // JSON array of key strengths for this match
+  gaps            String?      // JSON array of potential gaps or concerns
+
+  // Match status in hiring pipeline
+  status          String   @default("SUGGESTED")
+
+  // Interaction tracking
+  employerViewed  Boolean       @default(false)
+  employerViewedAt DateTime?
+  candidateViewed Boolean       @default(false)
+  candidateViewedAt DateTime?
+
+  // Notes and feedback
+  employerNotes   String?       
+  candidateNotes  String?       
+
+  // Status history
+  statusHistory   String?        // JSON array of status changes with timestamps
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  // Ensure unique CV-Job pair
+  @@unique([cvId, jobId])
+
+  @@index([cvId])
+  @@index([jobId])
+  @@index([status])
+  @@index([overallScore])
+  @@index([createdAt])
+  @@index([status, overallScore])
+
+  @@map("job_matches")
+}
+
+// =============================================================================
+// APPLICATION MODEL - Formal job applications
+// =============================================================================
+
+/// Application represents a formal submission of a CV for a Job by a User.
+model Application {
+  id              String        @id @default(cuid())
+
+  // Relationships
+  jobId           String
+  job             Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  cvId            String
+  cv              CV            @relation(fields: [cvId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Status
+  status          String        @default("SUBMITTED") // SUBMITTED, REVIEWING, INTERVIEW, OFFER, REJECTED, WITHDRAWN
+  
+  // Content
+  coverLetter     String?
+  answers         String?       // JSON answers to screening questions
+
+  // Notes
+  notes           String?       // Internal employer notes
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([jobId, userId]) // One application per job per user
+  @@index([jobId])
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+
+  @@map("applications")
+}
+
+// =============================================================================
+// ANALYSIS MODEL - AI-generated analysis results for CVs
+// =============================================================================
+
+/// Analysis stores AI-generated insights and recommendations for CVs.
+/// Multiple analysis records can exist per CV for different analysis types.
+model Analysis {
+  id              String        @id @default(cuid())
+
+  // Parent CV
+  cvId            String
+  cv              CV            @relation(fields: [cvId], references: [id], onDelete: Cascade)
+
+  // Analysis type and identification
+  type            String
+  version         Int           @default(1)  // Analysis algorithm version
+
+  // Scoring
+  score           Float?        // Score for this analysis type (0-100)
+  grade           String?       // Letter grade (A, B, C, D, F) or descriptor
+
+  // Analysis results
+  summary         String?            // Brief summary of findings
+  findings        String          // Detailed findings data
+  recommendations String?      // JSON array of improvement recommendations
+
+  // Metadata
+  modelVersion    String?       // AI model version used
+  processingTime  Int?          // Processing time in milliseconds
+  confidence      Float?        // Confidence score for the analysis (0-1)
+
+  // Status
+  isLatest        Boolean       @default(true)  // Most recent analysis of this type
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([cvId])
+  @@index([type])
+  @@index([cvId, type])
+  @@index([cvId, type, isLatest])
+  @@index([createdAt])
+
+  @@map("analyses")
+}
+
+// =============================================================================
+// NOTIFICATION MODEL - User notifications
+// =============================================================================
+
+/// Notification stores user notifications for various events
+model Notification {
+  id              String        @id @default(cuid())
+
+  // Recipient
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Notification content
+  type            String        // e.g., "NEW_MATCH", "CV_ANALYZED", "JOB_APPLICATION"
+  title           String
+  message         String        
+
+  // Related entity (polymorphic reference)
+  relatedType     String?       // e.g., "CV", "Job", "JobMatch"
+  relatedId       String?       // ID of the related entity
+
+  // Action URL
+  actionUrl       String?       // URL to navigate to when clicked
+
+  // Status
+  isRead          Boolean       @default(false)
+  readAt          DateTime?
+
+  // Delivery status
+  emailSent       Boolean       @default(false)
+  emailSentAt     DateTime?
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+
+  @@index([userId])
+  @@index([userId, isRead])
+  @@index([type])
+  @@index([createdAt])
+
+  @@map("notifications")
+}
+
+// =============================================================================
+// AUDIT LOG MODEL - System audit trail
+// =============================================================================
+
+/// AuditLog tracks important system events for security and compliance
+model AuditLog {
+  id              String        @id @default(cuid())
+
+  // Actor information
+  userId          String?       // Null for system actions
+  userEmail       String?       // Captured at time of action
+
+  // Action details
+  action          String        // e.g., "CREATE", "UPDATE", "DELETE", "LOGIN"
+  entityType      String        // e.g., "User", "CV", "Job"
+  entityId        String?       // ID of the affected entity
+
+  // Change data
+  previousData    String?         // State before change
+  newData         String?         // State after change
+
+  // Request metadata
+  ipAddress       String?
+  userAgent       String?
+
+  // Additional context
+  metadata        String?         // Any additional context
+
+  // Timestamp
+  createdAt       DateTime      @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([entityType])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+
+  @@map("audit_logs")
+}
+
+// =============================================================================
+// SYSTEM CONFIG MODEL - Application configuration
+// =============================================================================
+
+/// SystemConfig stores application-level configuration settings
+model SystemConfig {
+  id              String        @id @default(cuid())
+
+  key             String        @unique
+  value           String          // Flexible JSON value
+  description     String?
+
+  // Grouping
+  category        String        @default("general")
+
+  // Access control
+  isPublic        Boolean       @default(false)  // Can be accessed without auth
+  isEditable      Boolean       @default(true)   // Can be modified via admin
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([key])
+  @@index([category])
+
+  @@map("system_configs")
+}

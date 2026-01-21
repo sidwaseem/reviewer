@@ -1,0 +1,358 @@
+"use client";
+
+import { useState } from "react";
+import {
+  FileText,
+  Cpu,
+  Code,
+  AlignLeft,
+  CheckCircle,
+  AlertCircle,
+  Loader2,
+  ArrowLeft,
+  Briefcase,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import CVMatchesView from "./CVMatchesView";
+
+interface CVDetailViewProps {
+  cv: any;
+}
+
+export default function CVDetailView({ cv }: CVDetailViewProps) {
+  const searchParams = useSearchParams();
+  const matchJobId = searchParams.get("matchJob");
+
+  const [activeTab, setActiveTab] = useState(
+    matchJobId ? "matches" : "analysis",
+  );
+  const [analyzing, setAnalyzing] = useState(false);
+  const [extractingSkills, setExtractingSkills] = useState(false);
+  const router = useRouter();
+
+  const parsedData = cv.parsedData ? JSON.parse(cv.parsedData) : null;
+  const latestAnalysis = cv.analyses?.[0];
+  const skills = cv.skills || [];
+
+  const handleAnalyze = async () => {
+    setAnalyzing(true);
+    try {
+      const response = await fetch("/api/cv/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cvId: cv.id }),
+      });
+
+      if (response.ok) {
+        router.refresh();
+      }
+    } catch (error) {
+      console.error("Analysis failed", error);
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleExtractSkills = async () => {
+    setExtractingSkills(true);
+    try {
+      const response = await fetch("/api/cv/skills", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cvId: cv.id }),
+      });
+
+      if (response.ok) {
+        router.refresh();
+      }
+    } catch (error) {
+      console.error("Skills extraction failed", error);
+    } finally {
+      setExtractingSkills(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 pb-12">
+      {/* Header */}
+      <div className="bg-white shadow">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <div className="flex items-center mb-4">
+            <Link
+              href="/dashboard"
+              className="text-gray-500 hover:text-gray-700 mr-4"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+            <h1 className="text-2xl font-bold text-gray-900">
+              {parsedData?.personalInfo?.fullName || cv.fileName}
+            </h1>
+            <span
+              className={`ml-4 px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                latestAnalysis
+                  ? "bg-green-100 text-green-800"
+                  : "bg-yellow-100 text-yellow-800"
+              }`}
+            >
+              {latestAnalysis ? "Analyzed" : "Pending Analysis"}
+            </span>
+          </div>
+
+          <div className="flex space-x-8">
+            <button
+              onClick={() => setActiveTab("analysis")}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
+                activeTab === "analysis"
+                  ? "border-indigo-500 text-indigo-600"
+                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+              }`}
+            >
+              <Cpu className="h-4 w-4 mr-2" />
+              AI Analysis
+            </button>
+            <button
+              onClick={() => setActiveTab("skills")}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
+                activeTab === "skills"
+                  ? "border-indigo-500 text-indigo-600"
+                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+              }`}
+            >
+              <Code className="h-4 w-4 mr-2" />
+              Skills
+            </button>
+            <button
+              onClick={() => setActiveTab("matches")}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
+                activeTab === "matches"
+                  ? "border-indigo-500 text-indigo-600"
+                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+              }`}
+            >
+              <Briefcase className="h-4 w-4 mr-2" />
+              Matches
+            </button>
+            <button
+              onClick={() => setActiveTab("parsed")}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
+                activeTab === "parsed"
+                  ? "border-indigo-500 text-indigo-600"
+                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+              }`}
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              Parsed Data
+            </button>
+            <button
+              onClick={() => setActiveTab("raw")}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
+                activeTab === "raw"
+                  ? "border-indigo-500 text-indigo-600"
+                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+              }`}
+            >
+              <AlignLeft className="h-4 w-4 mr-2" />
+              Raw Text
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Analysis Tab */}
+        {activeTab === "analysis" && (
+          <div className="space-y-6">
+            {!latestAnalysis ? (
+              <div className="bg-white rounded-lg shadow p-6 text-center">
+                <Cpu className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  No Analysis Yet
+                </h3>
+                <p className="text-gray-500 mb-6">
+                  Run AI analysis to get scores, insights, and recommendations.
+                </p>
+                <button
+                  onClick={handleAnalyze}
+                  disabled={analyzing}
+                  className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300"
+                >
+                  {analyzing ? (
+                    <>
+                      <Loader2 className="animate-spin -ml-1 mr-2 h-4 w-4" />
+                      Analyzing...
+                    </>
+                  ) : (
+                    "Run AI Analysis"
+                  )}
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                <div className="lg:col-span-2 space-y-6">
+                  <div className="bg-white rounded-lg shadow p-6">
+                    <h3 className="text-lg font-medium text-gray-900 mb-4">
+                      Executive Summary
+                    </h3>
+                    <p className="text-gray-700 leading-relaxed">
+                      {latestAnalysis.summary}
+                    </p>
+                  </div>
+
+                  <div className="bg-white rounded-lg shadow p-6">
+                    <h3 className="text-lg font-medium text-gray-900 mb-4">
+                      Recommendations
+                    </h3>
+                    <ul className="space-y-3">
+                      {(() => {
+                        try {
+                          const recs =
+                            typeof latestAnalysis.recommendations === "string"
+                              ? JSON.parse(latestAnalysis.recommendations)
+                              : latestAnalysis.recommendations || [];
+                          return Array.isArray(recs) ? (
+                            recs.map((rec: string, i: number) => (
+                              <li key={i} className="flex items-start">
+                                <AlertCircle className="h-5 w-5 text-amber-500 mr-2 flex-shrink-0 mt-0.5" />
+                                <span className="text-gray-700">{rec}</span>
+                              </li>
+                            ))
+                          ) : (
+                            <p>No specific recommendations found.</p>
+                          );
+                        } catch (e) {
+                          return <p>Error loading recommendations.</p>;
+                        }
+                      })()}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="space-y-6">
+                  <div className="bg-white rounded-lg shadow p-6">
+                    <h3 className="text-lg font-medium text-gray-900 mb-2">
+                      Overall Score
+                    </h3>
+                    <div className="flex items-end">
+                      <span className="text-5xl font-bold text-indigo-600">
+                        {latestAnalysis.score}
+                      </span>
+                      <span className="text-gray-500 mb-2 ml-1">/100</span>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-lg shadow p-6">
+                    <h3 className="text-lg font-medium text-gray-900 mb-2">
+                      Details
+                    </h3>
+                    <dl className="space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <dt className="text-gray-500">Model</dt>
+                        <dd className="font-medium">GPT-4</dd>
+                      </div>
+                      <div className="flex justify-between">
+                        <dt className="text-gray-500">Date</dt>
+                        <dd className="font-medium">
+                          {new Date(
+                            latestAnalysis.createdAt,
+                          ).toLocaleDateString()}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Skills Tab */}
+        {activeTab === "skills" && (
+          <div className="space-y-6">
+            {skills.length === 0 ? (
+              <div className="bg-white rounded-lg shadow p-6 text-center">
+                <Code className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  No Structured Skills
+                </h3>
+                <p className="text-gray-500 mb-6">
+                  Extract structured skills to improve job matching.
+                </p>
+                <button
+                  onClick={handleExtractSkills}
+                  disabled={extractingSkills}
+                  className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300"
+                >
+                  {extractingSkills ? (
+                    <>
+                      <Loader2 className="animate-spin -ml-1 mr-2 h-4 w-4" />
+                      Extracting...
+                    </>
+                  ) : (
+                    "Extract Skills"
+                  )}
+                </button>
+              </div>
+            ) : (
+              <div className="bg-white rounded-lg shadow overflow-hidden">
+                <div className="px-6 py-4 border-b border-gray-200">
+                  <h3 className="text-lg font-medium text-gray-900">
+                    Extracted Skills ({skills.length})
+                  </h3>
+                </div>
+                <ul className="divide-y divide-gray-200">
+                  {skills.map((skillItem: any) => (
+                    <li
+                      key={skillItem.id}
+                      className="px-6 py-4 hover:bg-gray-50"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-indigo-600 truncate">
+                            {skillItem.skill.name}
+                          </p>
+                          <p className="text-sm text-gray-500">
+                            {skillItem.skill.category || "Uncategorized"}
+                          </p>
+                        </div>
+                        <div className="flex items-center">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                            {skillItem.level}
+                          </span>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Matches Tab */}
+        {activeTab === "matches" && (
+          <CVMatchesView cvId={cv.id} initialMatches={cv.matches} />
+        )}
+
+        {/* Parsed Data Tab */}
+        {activeTab === "parsed" && (
+          <div className="bg-white rounded-lg shadow p-6 overflow-auto">
+            <pre className="text-sm text-gray-800 whitespace-pre-wrap">
+              {JSON.stringify(parsedData, null, 2)}
+            </pre>
+          </div>
+        )}
+
+        {/* Raw Text Tab */}
+        {activeTab === "raw" && (
+          <div className="bg-white rounded-lg shadow p-6">
+            <pre className="text-sm text-gray-800 whitespace-pre-wrap font-mono">
+              {cv.rawText}
+            </pre>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
