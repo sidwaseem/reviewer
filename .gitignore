@@ -27,5 +27,4 @@ claude-flow
 hive-mind-prompt-*.txt
 node_modules/
 .claude/*
-*.json
 .next
