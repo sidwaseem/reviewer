@@ -52,6 +52,10 @@ NEXTAUTH_URL="http://localhost:3000"
 # AI Configuration
 OPENAI_API_KEY="your-openai-api-key"
 OPENAI_MODEL="gpt-4-turbo-preview"
+
+dummy data
+npx prisma db seed
+dymmy users password: password123
 ```
 
 ### 3. Database Setup (Docker)
@@ -59,22 +63,27 @@ OPENAI_MODEL="gpt-4-turbo-preview"
 We use Docker to run the PostgreSQL database.
 
 **Start the Database:**
+
 ```bash
 docker compose up -d
 ```
+
 This will start a PostgreSQL container listening on port `5432`.
 
 **Check Container Status:**
+
 ```bash
 docker ps
 ```
 
 **Stop the Database:**
+
 ```bash
 docker compose down
 ```
 
 **View Database Logs:**
+
 ```bash
 docker compose logs -f
 ```
@@ -95,6 +104,7 @@ npx prisma db push
 ```
 
 To visualize and manage your data, you can use Prisma Studio:
+
 ```bash
 npx prisma studio
 ```
@@ -130,10 +140,10 @@ npm start
 
 ## Common Commands Summary
 
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start development server |
+| Command                | Description               |
+| ---------------------- | ------------------------- |
+| `npm run dev`          | Start development server  |
 | `docker compose up -d` | Start PostgreSQL database |
-| `npx prisma db push` | Sync schema with database |
-| `npx prisma studio` | Open database GUI |
-| `npm run lint` | Run code linter |
+| `npx prisma db push`   | Sync schema with database |
+| `npx prisma studio`    | Open database GUI         |
+| `npm run lint`         | Run code linter           |

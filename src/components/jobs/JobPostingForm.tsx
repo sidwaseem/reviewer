@@ -166,12 +166,14 @@ export default function JobPostingForm() {
 
   if (success) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 bg-green-50 rounded-lg border border-green-200">
-        <CheckCircle className="w-12 h-12 text-green-500 mb-4" />
-        <h2 className="text-2xl font-bold text-green-800">
+      <div className="flex flex-col items-center justify-center p-8 bg-green-50 dark:bg-green-900/30 rounded-lg border border-green-200 dark:border-green-800">
+        <CheckCircle className="w-12 h-12 text-green-500 dark:text-green-400 mb-4" />
+        <h2 className="text-2xl font-bold text-green-800 dark:text-green-300">
           Job Posted Successfully!
         </h2>
-        <p className="text-green-600 mt-2">Redirecting you to dashboard...</p>
+        <p className="text-green-600 dark:text-green-400 mt-2">
+          Redirecting you to dashboard...
+        </p>
       </div>
     );
   }
@@ -179,20 +181,20 @@ export default function JobPostingForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-8 bg-white p-6 rounded-lg shadow-sm border border-gray-200"
+      className="space-y-8 bg-white dark:bg-gray-800 p-6 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700"
     >
-      <div className="border-b border-gray-200 pb-4 mb-4">
-        <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <Briefcase className="w-6 h-6 text-blue-600" />
+      <div className="border-b border-gray-200 dark:border-gray-700 pb-4 mb-4">
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <Briefcase className="w-6 h-6 text-blue-600 dark:text-blue-400" />
           Post a New Job
         </h2>
-        <p className="text-gray-600 mt-1">
+        <p className="text-gray-600 dark:text-gray-400 mt-1">
           Fill in the details to find your next great hire.
         </p>
       </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-md flex items-center gap-2">
+        <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 p-4 rounded-md flex items-center gap-2">
           <AlertCircle className="w-5 h-5" />
           {error}
         </div>
@@ -200,14 +202,14 @@ export default function JobPostingForm() {
 
       {/* Basic Info */}
       <div className="space-y-4">
-        <h3 className="text-lg font-semibold text-gray-800">
+        <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200">
           Basic Information
         </h3>
 
         <div>
           <label
             htmlFor="title"
-            className="block text-sm font-medium text-gray-700 mb-1"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
           >
             Job Title <span className="text-red-500">*</span>
           </label>
@@ -219,7 +221,7 @@ export default function JobPostingForm() {
             value={formData.title}
             onChange={handleChange}
             placeholder="e.g. Senior Frontend Engineer"
-            className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
@@ -227,7 +229,7 @@ export default function JobPostingForm() {
           <div>
             <label
               htmlFor="employmentType"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
             >
               Employment Type
             </label>
@@ -236,7 +238,7 @@ export default function JobPostingForm() {
               name="employmentType"
               value={formData.employmentType}
               onChange={handleChange}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
             >
               <option value="FULL_TIME">Full Time</option>
               <option value="PART_TIME">Part Time</option>
@@ -249,7 +251,7 @@ export default function JobPostingForm() {
           <div>
             <label
               htmlFor="experienceLevel"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
             >
               Experience Level
             </label>
@@ -258,7 +260,7 @@ export default function JobPostingForm() {
               name="experienceLevel"
               value={formData.experienceLevel}
               onChange={handleChange}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
             >
               <option value="Entry">Entry Level</option>
               <option value="Mid">Mid Level</option>
@@ -271,9 +273,9 @@ export default function JobPostingForm() {
       </div>
 
       {/* Location */}
-      <div className="space-y-4 pt-4 border-t border-gray-100">
-        <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-          <MapPin className="w-5 h-5 text-gray-500" />
+      <div className="space-y-4 pt-4 border-t border-gray-100 dark:border-gray-700">
+        <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
+          <MapPin className="w-5 h-5 text-gray-500 dark:text-gray-400" />
           Location
         </h3>
 
@@ -284,11 +286,11 @@ export default function JobPostingForm() {
             name="isRemote"
             checked={formData.isRemote}
             onChange={handleChange}
-            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 h-4 w-4"
+            className="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500 h-4 w-4 bg-white dark:bg-gray-900"
           />
           <label
             htmlFor="isRemote"
-            className="text-sm font-medium text-gray-700"
+            className="text-sm font-medium text-gray-700 dark:text-gray-300"
           >
             This is a remote position
           </label>
@@ -298,7 +300,7 @@ export default function JobPostingForm() {
           <div>
             <label
               htmlFor="remoteType"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
             >
               Remote Type
             </label>
@@ -307,7 +309,7 @@ export default function JobPostingForm() {
               name="remoteType"
               value={formData.remoteType}
               onChange={handleChange}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
             >
               <option value="Fully Remote">Fully Remote</option>
               <option value="Hybrid">Hybrid</option>
@@ -318,7 +320,7 @@ export default function JobPostingForm() {
           <div>
             <label
               htmlFor="location"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
             >
               Office Location
             </label>
@@ -329,16 +331,16 @@ export default function JobPostingForm() {
               value={formData.location}
               onChange={handleChange}
               placeholder="e.g. San Francisco, CA"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
             />
           </div>
         )}
       </div>
 
       {/* Compensation */}
-      <div className="space-y-4 pt-4 border-t border-gray-100">
-        <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-          <DollarSign className="w-5 h-5 text-gray-500" />
+      <div className="space-y-4 pt-4 border-t border-gray-100 dark:border-gray-700">
+        <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
+          <DollarSign className="w-5 h-5 text-gray-500 dark:text-gray-400" />
           Compensation
         </h3>
 
@@ -346,7 +348,7 @@ export default function JobPostingForm() {
           <div>
             <label
               htmlFor="salaryMin"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
             >
               Min Salary
             </label>
@@ -357,13 +359,13 @@ export default function JobPostingForm() {
               value={formData.salaryMin}
               onChange={handleChange}
               placeholder="e.g. 80000"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
             />
           </div>
           <div>
             <label
               htmlFor="salaryMax"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
             >
               Max Salary
             </label>
@@ -374,13 +376,13 @@ export default function JobPostingForm() {
               value={formData.salaryMax}
               onChange={handleChange}
               placeholder="e.g. 120000"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
             />
           </div>
           <div>
             <label
               htmlFor="salaryCurrency"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
             >
               Currency
             </label>
@@ -389,7 +391,7 @@ export default function JobPostingForm() {
               name="salaryCurrency"
               value={formData.salaryCurrency}
               onChange={handleChange}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
             >
               <option value="USD">USD ($)</option>
               <option value="EUR">EUR (€)</option>
@@ -401,14 +403,16 @@ export default function JobPostingForm() {
       </div>
 
       {/* Description */}
-      <div className="space-y-4 pt-4 border-t border-gray-100">
+      <div className="space-y-4 pt-4 border-t border-gray-100 dark:border-gray-700">
         <div className="flex justify-between items-center">
-          <h3 className="text-lg font-semibold text-gray-800">Job Details</h3>
+          <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200">
+            Job Details
+          </h3>
           <button
             type="button"
             onClick={handleGenerate}
             disabled={generating}
-            className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700 font-medium disabled:opacity-50"
+            className="flex items-center gap-2 text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium disabled:opacity-50"
           >
             {generating ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -422,7 +426,7 @@ export default function JobPostingForm() {
         <div>
           <label
             htmlFor="description"
-            className="block text-sm font-medium text-gray-700 mb-1"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
           >
             Job Description <span className="text-red-500">*</span>
           </label>
@@ -434,14 +438,14 @@ export default function JobPostingForm() {
             value={formData.description}
             onChange={handleChange}
             placeholder="Describe the role, team, and company..."
-            className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
         <div>
           <label
             htmlFor="requirements"
-            className="block text-sm font-medium text-gray-700 mb-1"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
           >
             Requirements
           </label>
@@ -452,14 +456,14 @@ export default function JobPostingForm() {
             value={formData.requirements}
             onChange={handleChange}
             placeholder="List key requirements..."
-            className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
         <div>
           <label
             htmlFor="responsibilities"
-            className="block text-sm font-medium text-gray-700 mb-1"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
           >
             Responsibilities
           </label>
@@ -470,16 +474,16 @@ export default function JobPostingForm() {
             value={formData.responsibilities}
             onChange={handleChange}
             placeholder="List key responsibilities..."
-            className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
       </div>
 
-      <div className="pt-6 border-t border-gray-200 flex justify-end gap-4">
+      <div className="pt-6 border-t border-gray-200 dark:border-gray-700 flex justify-end gap-4">
         <button
           type="button"
           onClick={() => router.back()}
-          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+          className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
         >
           Cancel
         </button>

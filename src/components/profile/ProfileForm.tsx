@@ -36,7 +36,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
   const [success, setSuccess] = useState(false);
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -70,34 +70,42 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 bg-white shadow rounded-lg p-6">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-6 bg-white dark:bg-gray-800 shadow dark:shadow-none dark:border dark:border-gray-700 rounded-lg p-6"
+    >
       <div className="flex items-center gap-4 mb-6">
-        <div className="h-16 w-16 bg-indigo-100 rounded-full flex items-center justify-center">
-          <User className="h-8 w-8 text-indigo-600" />
+        <div className="h-16 w-16 bg-indigo-100 dark:bg-indigo-900/30 rounded-full flex items-center justify-center">
+          <User className="h-8 w-8 text-indigo-600 dark:text-indigo-400" />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Edit Profile</h2>
-          <p className="text-sm text-gray-500">
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+            Edit Profile
+          </h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
             Update your personal information and professional details.
           </p>
         </div>
       </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-md text-sm">
+        <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 p-4 rounded-md text-sm">
           {error}
         </div>
       )}
 
       {success && (
-        <div className="bg-green-50 border border-green-200 text-green-700 p-4 rounded-md text-sm">
+        <div className="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-300 p-4 rounded-md text-sm">
           Profile updated successfully!
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div>
-          <label htmlFor="firstName" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="firstName"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             First Name <span className="text-red-500">*</span>
           </label>
           <input
@@ -107,12 +115,15 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
             required
             value={formData.firstName}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
         <div>
-          <label htmlFor="lastName" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="lastName"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             Last Name <span className="text-red-500">*</span>
           </label>
           <input
@@ -122,12 +133,15 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
             required
             value={formData.lastName}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
         <div className="md:col-span-2">
-          <label htmlFor="headline" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="headline"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             Professional Headline
           </label>
           <input
@@ -137,12 +151,15 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
             placeholder="e.g. Senior Full Stack Developer"
             value={formData.headline}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
           />
         </div>
 
         <div className="md:col-span-2">
-          <label htmlFor="bio" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="bio"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             Bio
           </label>
           <textarea
@@ -151,12 +168,15 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
             rows={4}
             value={formData.bio}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
         <div>
-          <label htmlFor="location" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="location"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             Location
           </label>
           <input
@@ -165,12 +185,15 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
             name="location"
             value={formData.location}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
         <div>
-          <label htmlFor="phone" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="phone"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             Phone Number
           </label>
           <input
@@ -179,15 +202,20 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
             name="phone"
             value={formData.phone}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
-        <div className="md:col-span-2 border-t border-gray-200 pt-6">
-          <h3 className="text-lg font-medium text-gray-900 mb-4">Social Links</h3>
+        <div className="md:col-span-2 border-t border-gray-200 dark:border-gray-700 pt-6">
+          <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
+            Social Links
+          </h3>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div>
-              <label htmlFor="linkedInUrl" className="block text-sm font-medium text-gray-700">
+              <label
+                htmlFor="linkedInUrl"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+              >
                 LinkedIn URL
               </label>
               <input
@@ -196,12 +224,15 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
                 name="linkedInUrl"
                 value={formData.linkedInUrl}
                 onChange={handleChange}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2"
+                className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
               />
             </div>
 
             <div>
-              <label htmlFor="githubUrl" className="block text-sm font-medium text-gray-700">
+              <label
+                htmlFor="githubUrl"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+              >
                 GitHub URL
               </label>
               <input
@@ -210,12 +241,15 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
                 name="githubUrl"
                 value={formData.githubUrl}
                 onChange={handleChange}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2"
+                className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
               />
             </div>
 
             <div>
-              <label htmlFor="portfolioUrl" className="block text-sm font-medium text-gray-700">
+              <label
+                htmlFor="portfolioUrl"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+              >
                 Portfolio URL
               </label>
               <input
@@ -224,14 +258,14 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
                 name="portfolioUrl"
                 value={formData.portfolioUrl}
                 onChange={handleChange}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2"
+                className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
               />
             </div>
           </div>
         </div>
       </div>
 
-      <div className="flex justify-end pt-6 border-t border-gray-200">
+      <div className="flex justify-end pt-6 border-t border-gray-200 dark:border-gray-700">
         <button
           type="submit"
           disabled={loading}

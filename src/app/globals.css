@@ -1,6 +1,17 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@config "../../tailwind.config.ts";
+
+@layer base {
+  input,
+  textarea,
+  select {
+    @apply text-gray-900 bg-white dark:text-gray-100 dark:bg-gray-800 dark:border-gray-700;
+  }
+  body {
+    @apply bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100;
+  }
+}
 
 :root {
   --foreground-rgb: 0, 0, 0;

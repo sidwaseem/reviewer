@@ -37,7 +37,9 @@ export default function CompanyForm({ initialData, mode }: CompanyFormProps) {
   const [success, setSuccess] = useState(false);
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >,
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -74,36 +76,44 @@ export default function CompanyForm({ initialData, mode }: CompanyFormProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 bg-white shadow rounded-lg p-6">
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-6 bg-white dark:bg-gray-800 shadow dark:shadow-none dark:border dark:border-gray-700 rounded-lg p-6"
+    >
       <div className="flex items-center gap-4 mb-6">
-        <div className="h-16 w-16 bg-blue-100 rounded-full flex items-center justify-center">
-          <Building className="h-8 w-8 text-blue-600" />
+        <div className="h-16 w-16 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center">
+          <Building className="h-8 w-8 text-blue-600 dark:text-blue-400" />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-gray-900">
-            {mode === "create" ? "Create Company Profile" : "Edit Company Profile"}
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+            {mode === "create"
+              ? "Create Company Profile"
+              : "Edit Company Profile"}
           </h2>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-gray-500 dark:text-gray-400">
             Manage your organization's details and branding.
           </p>
         </div>
       </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-md text-sm">
+        <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 p-4 rounded-md text-sm">
           {error}
         </div>
       )}
 
       {success && (
-        <div className="bg-green-50 border border-green-200 text-green-700 p-4 rounded-md text-sm">
+        <div className="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-300 p-4 rounded-md text-sm">
           Company profile saved successfully!
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div className="md:col-span-2">
-          <label htmlFor="name" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="name"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             Company Name <span className="text-red-500">*</span>
           </label>
           <input
@@ -113,12 +123,15 @@ export default function CompanyForm({ initialData, mode }: CompanyFormProps) {
             required
             value={formData.name}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
         <div className="md:col-span-2">
-          <label htmlFor="description" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="description"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             Description
           </label>
           <textarea
@@ -127,12 +140,15 @@ export default function CompanyForm({ initialData, mode }: CompanyFormProps) {
             rows={4}
             value={formData.description}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
         <div>
-          <label htmlFor="industry" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="industry"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             Industry
           </label>
           <input
@@ -141,12 +157,15 @@ export default function CompanyForm({ initialData, mode }: CompanyFormProps) {
             name="industry"
             value={formData.industry}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
         <div>
-          <label htmlFor="size" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="size"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             Company Size
           </label>
           <select
@@ -154,7 +173,7 @@ export default function CompanyForm({ initialData, mode }: CompanyFormProps) {
             name="size"
             value={formData.size}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 bg-white"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           >
             <option value="">Select size</option>
             <option value="1-10">1-10 employees</option>
@@ -166,7 +185,10 @@ export default function CompanyForm({ initialData, mode }: CompanyFormProps) {
         </div>
 
         <div className="md:col-span-2">
-          <label htmlFor="website" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="website"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             Website URL
           </label>
           <input
@@ -175,12 +197,15 @@ export default function CompanyForm({ initialData, mode }: CompanyFormProps) {
             name="website"
             value={formData.website}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
         <div className="md:col-span-2">
-          <label htmlFor="address" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="address"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             Street Address
           </label>
           <input
@@ -189,12 +214,15 @@ export default function CompanyForm({ initialData, mode }: CompanyFormProps) {
             name="address"
             value={formData.address}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
         <div>
-          <label htmlFor="city" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="city"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             City
           </label>
           <input
@@ -203,12 +231,15 @@ export default function CompanyForm({ initialData, mode }: CompanyFormProps) {
             name="city"
             value={formData.city}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
 
         <div>
-          <label htmlFor="country" className="block text-sm font-medium text-gray-700">
+          <label
+            htmlFor="country"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
             Country
           </label>
           <input
@@ -217,12 +248,12 @@ export default function CompanyForm({ initialData, mode }: CompanyFormProps) {
             name="country"
             value={formData.country}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+            className="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
       </div>
 
-      <div className="flex justify-end pt-6 border-t border-gray-200">
+      <div className="flex justify-end pt-6 border-t border-gray-200 dark:border-gray-700">
         <button
           type="submit"
           disabled={loading}

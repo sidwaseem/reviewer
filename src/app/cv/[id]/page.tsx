@@ -29,7 +29,7 @@ export default async function CVDetailPage({ params }: PageProps) {
           skill: true,
         },
       },
-      matches: {
+      jobMatches: {
         orderBy: { overallScore: "desc" },
         include: {
           job: {

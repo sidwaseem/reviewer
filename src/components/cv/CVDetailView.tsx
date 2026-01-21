@@ -74,25 +74,25 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-12">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pb-12">
       {/* Header */}
-      <div className="bg-white shadow">
+      <div className="bg-white dark:bg-gray-800 shadow">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex items-center mb-4">
             <Link
               href="/dashboard"
-              className="text-gray-500 hover:text-gray-700 mr-4"
+              className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mr-4"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
-            <h1 className="text-2xl font-bold text-gray-900">
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
               {parsedData?.personalInfo?.fullName || cv.fileName}
             </h1>
             <span
               className={`ml-4 px-2.5 py-0.5 rounded-full text-xs font-medium ${
                 latestAnalysis
-                  ? "bg-green-100 text-green-800"
-                  : "bg-yellow-100 text-yellow-800"
+                  ? "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300"
+                  : "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300"
               }`}
             >
               {latestAnalysis ? "Analyzed" : "Pending Analysis"}
@@ -104,8 +104,8 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
               onClick={() => setActiveTab("analysis")}
               className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
                 activeTab === "analysis"
-                  ? "border-indigo-500 text-indigo-600"
-                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
               }`}
             >
               <Cpu className="h-4 w-4 mr-2" />
@@ -115,8 +115,8 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
               onClick={() => setActiveTab("skills")}
               className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
                 activeTab === "skills"
-                  ? "border-indigo-500 text-indigo-600"
-                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
               }`}
             >
               <Code className="h-4 w-4 mr-2" />
@@ -126,8 +126,8 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
               onClick={() => setActiveTab("matches")}
               className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
                 activeTab === "matches"
-                  ? "border-indigo-500 text-indigo-600"
-                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
               }`}
             >
               <Briefcase className="h-4 w-4 mr-2" />
@@ -137,8 +137,8 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
               onClick={() => setActiveTab("parsed")}
               className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
                 activeTab === "parsed"
-                  ? "border-indigo-500 text-indigo-600"
-                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
               }`}
             >
               <FileText className="h-4 w-4 mr-2" />
@@ -148,8 +148,8 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
               onClick={() => setActiveTab("raw")}
               className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
                 activeTab === "raw"
-                  ? "border-indigo-500 text-indigo-600"
-                  : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
               }`}
             >
               <AlignLeft className="h-4 w-4 mr-2" />
@@ -165,18 +165,18 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
         {activeTab === "analysis" && (
           <div className="space-y-6">
             {!latestAnalysis ? (
-              <div className="bg-white rounded-lg shadow p-6 text-center">
-                <Cpu className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
+              <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 text-center">
+                <Cpu className="h-12 w-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
                   No Analysis Yet
                 </h3>
-                <p className="text-gray-500 mb-6">
+                <p className="text-gray-500 dark:text-gray-400 mb-6">
                   Run AI analysis to get scores, insights, and recommendations.
                 </p>
                 <button
                   onClick={handleAnalyze}
                   disabled={analyzing}
-                  className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300"
+                  className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 dark:disabled:bg-indigo-900"
                 >
                   {analyzing ? (
                     <>
@@ -191,17 +191,17 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
             ) : (
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="lg:col-span-2 space-y-6">
-                  <div className="bg-white rounded-lg shadow p-6">
-                    <h3 className="text-lg font-medium text-gray-900 mb-4">
+                  <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                    <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
                       Executive Summary
                     </h3>
-                    <p className="text-gray-700 leading-relaxed">
+                    <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
                       {latestAnalysis.summary}
                     </p>
                   </div>
 
-                  <div className="bg-white rounded-lg shadow p-6">
-                    <h3 className="text-lg font-medium text-gray-900 mb-4">
+                  <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                    <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
                       Recommendations
                     </h3>
                     <ul className="space-y-3">
@@ -215,14 +215,22 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
                             recs.map((rec: string, i: number) => (
                               <li key={i} className="flex items-start">
                                 <AlertCircle className="h-5 w-5 text-amber-500 mr-2 flex-shrink-0 mt-0.5" />
-                                <span className="text-gray-700">{rec}</span>
+                                <span className="text-gray-700 dark:text-gray-300">
+                                  {rec}
+                                </span>
                               </li>
                             ))
                           ) : (
-                            <p>No specific recommendations found.</p>
+                            <p className="text-gray-500 dark:text-gray-400">
+                              No specific recommendations found.
+                            </p>
                           );
                         } catch (e) {
-                          return <p>Error loading recommendations.</p>;
+                          return (
+                            <p className="text-red-500">
+                              Error loading recommendations.
+                            </p>
+                          );
                         }
                       })()}
                     </ul>
@@ -230,30 +238,38 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
                 </div>
 
                 <div className="space-y-6">
-                  <div className="bg-white rounded-lg shadow p-6">
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                    <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
                       Overall Score
                     </h3>
                     <div className="flex items-end">
-                      <span className="text-5xl font-bold text-indigo-600">
+                      <span className="text-5xl font-bold text-indigo-600 dark:text-indigo-400">
                         {latestAnalysis.score}
                       </span>
-                      <span className="text-gray-500 mb-2 ml-1">/100</span>
+                      <span className="text-gray-500 dark:text-gray-400 mb-2 ml-1">
+                        /100
+                      </span>
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-lg shadow p-6">
-                    <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                    <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
                       Details
                     </h3>
                     <dl className="space-y-2 text-sm">
                       <div className="flex justify-between">
-                        <dt className="text-gray-500">Model</dt>
-                        <dd className="font-medium">GPT-4</dd>
+                        <dt className="text-gray-500 dark:text-gray-400">
+                          Model
+                        </dt>
+                        <dd className="font-medium text-gray-900 dark:text-white">
+                          GPT-4
+                        </dd>
                       </div>
                       <div className="flex justify-between">
-                        <dt className="text-gray-500">Date</dt>
-                        <dd className="font-medium">
+                        <dt className="text-gray-500 dark:text-gray-400">
+                          Date
+                        </dt>
+                        <dd className="font-medium text-gray-900 dark:text-white">
                           {new Date(
                             latestAnalysis.createdAt,
                           ).toLocaleDateString()}
@@ -271,18 +287,18 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
         {activeTab === "skills" && (
           <div className="space-y-6">
             {skills.length === 0 ? (
-              <div className="bg-white rounded-lg shadow p-6 text-center">
-                <Code className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
+              <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 text-center">
+                <Code className="h-12 w-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
                   No Structured Skills
                 </h3>
-                <p className="text-gray-500 mb-6">
+                <p className="text-gray-500 dark:text-gray-400 mb-6">
                   Extract structured skills to improve job matching.
                 </p>
                 <button
                   onClick={handleExtractSkills}
                   disabled={extractingSkills}
-                  className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300"
+                  className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 dark:disabled:bg-indigo-900"
                 >
                   {extractingSkills ? (
                     <>
@@ -295,29 +311,29 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
                 </button>
               </div>
             ) : (
-              <div className="bg-white rounded-lg shadow overflow-hidden">
-                <div className="px-6 py-4 border-b border-gray-200">
-                  <h3 className="text-lg font-medium text-gray-900">
+              <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
+                <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                  <h3 className="text-lg font-medium text-gray-900 dark:text-white">
                     Extracted Skills ({skills.length})
                   </h3>
                 </div>
-                <ul className="divide-y divide-gray-200">
+                <ul className="divide-y divide-gray-200 dark:divide-gray-700">
                   {skills.map((skillItem: any) => (
                     <li
                       key={skillItem.id}
-                      className="px-6 py-4 hover:bg-gray-50"
+                      className="px-6 py-4 hover:bg-gray-50 dark:hover:bg-gray-700"
                     >
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-sm font-medium text-indigo-600 truncate">
+                          <p className="text-sm font-medium text-indigo-600 dark:text-indigo-400 truncate">
                             {skillItem.skill.name}
                           </p>
-                          <p className="text-sm text-gray-500">
+                          <p className="text-sm text-gray-500 dark:text-gray-400">
                             {skillItem.skill.category || "Uncategorized"}
                           </p>
                         </div>
                         <div className="flex items-center">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200">
                             {skillItem.level}
                           </span>
                         </div>
@@ -332,13 +348,13 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
 
         {/* Matches Tab */}
         {activeTab === "matches" && (
-          <CVMatchesView cvId={cv.id} initialMatches={cv.matches} />
+          <CVMatchesView cvId={cv.id} initialMatches={cv.jobMatches} />
         )}
 
         {/* Parsed Data Tab */}
         {activeTab === "parsed" && (
-          <div className="bg-white rounded-lg shadow p-6 overflow-auto">
-            <pre className="text-sm text-gray-800 whitespace-pre-wrap">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 overflow-auto">
+            <pre className="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap">
               {JSON.stringify(parsedData, null, 2)}
             </pre>
           </div>
@@ -346,8 +362,8 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
 
         {/* Raw Text Tab */}
         {activeTab === "raw" && (
-          <div className="bg-white rounded-lg shadow p-6">
-            <pre className="text-sm text-gray-800 whitespace-pre-wrap font-mono">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+            <pre className="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap font-mono">
               {cv.rawText}
             </pre>
           </div>
