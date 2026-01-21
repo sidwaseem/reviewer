@@ -31,6 +31,15 @@ export type ModelCapability =
  * Available models configuration
  */
 export const AVAILABLE_MODELS: Record<string, AIModel> = {
+  'default': {
+    provider: 'local',
+    modelId: 'mistralai/devstral-small-2-2512',
+    displayName: 'mistralai/devstral-small-2-2512',
+    contextWindow: 131072,
+    costPer1kInput: 0,
+    costPer1kOutput: 0,
+    capabilities: ['text-generation', 'structured-output', 'function-calling', 'vision', 'code-generation']
+  },
   'gpt-4-turbo': {
     provider: 'openai',
     modelId: 'gpt-4-turbo-preview',

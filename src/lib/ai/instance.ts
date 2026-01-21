@@ -11,8 +11,14 @@ export function getAIService(): AIService {
           apiKey: process.env.OPENAI_API_KEY || "",
           defaultModel: process.env.OPENAI_MODEL || "gpt-4-turbo-preview",
         },
+        local: {
+          enabled: process.env.LOCAL_LLM_ENABLED === "true",
+          endpoint: process.env.LOCAL_LLM_ENDPOINT || "http://localhost:1234/v1",
+          defaultModel: process.env.LOCAL_LLM_MODEL || "mistralai/devstral-small-2-2512",
+          timeout: 60000,
+        },
       },
-      defaultProvider: "openai",
+      defaultProvider: (process.env.LOCAL_LLM_ENABLED === "true") ? "local" : "openai",
       fallbackEnabled: true,
       fallbackOrder: ["openai"],
       caching: {

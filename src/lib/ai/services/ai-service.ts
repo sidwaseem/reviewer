@@ -29,6 +29,11 @@ export class AIService {
 
     this.factory = new ProviderFactory(this.rateLimiter, this.costTracker, {
       openaiApiKey: config.providers.openai?.apiKey || "",
+      local: config.providers.local ? {
+        enabled: config.providers.local.enabled,
+        endpoint: config.providers.local.endpoint,
+        model: config.providers.local.defaultModel,
+      } : undefined,
     });
   }
 

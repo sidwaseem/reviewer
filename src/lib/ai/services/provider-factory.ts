@@ -1,5 +1,6 @@
 import { AIProviderService } from './ai-provider.interface';
 import { OpenAIProvider } from './openai-provider';
+import { LocalProvider } from './local-provider';
 import { AITask, AIProvider } from '../types/ai-types';
 import { RateLimiter, CostTracker } from '../utils';
 
@@ -9,32 +10,81 @@ export class ProviderFactory {
   constructor(
     private rateLimiter: RateLimiter,
     private costTracker: CostTracker,
-    config: { openaiApiKey: string }
+    config: {
+      openaiApiKey: string;
+      local?: {
+        enabled: boolean;
+        endpoint: string;
+        model: string;
+      }
+    }
   ) {
     if (config.openaiApiKey) {
       this.providers.set('openai', new OpenAIProvider(config.openaiApiKey, rateLimiter, costTracker));
     }
-    // Add other providers here as they are implemented
+
+    if (config.local?.enabled) {
+      this.providers.set('local', new LocalProvider(
+        config.local.endpoint,
+        config.local.model,
+        rateLimiter,
+        costTracker
+      ));
+    }
   }
 
   getProvider(providerName: AIProvider): AIProviderService {
     const provider = this.providers.get(providerName);
     if (!provider) {
-      // Fallback to OpenAI if requested provider not found (and OpenAI exists)
-      const openai = this.providers.get('openai');
-      if (openai) return openai;
-      throw new Error(`Provider ${providerName} not configured`);
+      // Fallback strategies
+
+      // 1. If local is requested but not found, try OpenAI
+      if (providerName === 'local') {
+        const openai = this.providers.get('openai');
+        if (openai) return openai;
+      }
+
+      // 2. If OpenAI requested but not found, try Local
+      if (providerName === 'openai') {
+        const local = this.providers.get('local');
+        if (local) return local;
+      }
+
+      // 3. Fallback to whatever is available
+      const firstAvailable = this.providers.values().next().value;
+      if (firstAvailable) return firstAvailable;
+
+      throw new Error(`Provider ${providerName} not configured and no fallbacks available`);
     }
     return provider;
   }
 
   getProviderForTask(task: AITask): AIProviderService {
+    // If a specific provider is requested in options, try to use it
+    if (task.options?.provider) {
+      try {
+        return this.getProvider(task.options.provider);
+      } catch (e) {
+        // Fallback to default logic if requested provider fails
+        console.warn(`Requested provider ${task.options.provider} not available, falling back`);
+      }
+    }
+
     // Logic to select provider based on task complexity/cost
-    // This can be expanded based on the AI Integration Architecture document
-    
-    // Example logic:
-    // if (task.complexity === 'simple') return this.getProvider('local');
-    
-    return this.getProvider('openai');
+    if (task.complexity === 'simple' && this.providers.has('local')) {
+      return this.providers.get('local')!;
+    }
+
+    // Default to OpenAI for complex tasks or if local not available
+    if (this.providers.has('openai')) {
+      return this.providers.get('openai')!;
+    }
+
+    // If only local is available, use it
+    if (this.providers.has('local')) {
+      return this.providers.get('local')!;
+    }
+
+    throw new Error('No AI providers configured');
   }
 }

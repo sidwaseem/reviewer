@@ -34,7 +34,7 @@ export class OpenAIProvider implements AIProviderService {
   async processTask(task: AITask): Promise<AIResponse> {
     const startTime = Date.now();
     const modelId =
-      task.options?.model || AVAILABLE_MODELS["gpt-4-turbo"].modelId;
+      task.options?.model || AVAILABLE_MODELS["default"].modelId;
 
     try {
       // Rate limit check
