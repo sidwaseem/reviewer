@@ -149,7 +149,11 @@ export default function JobPostingForm() {
 
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error || "Failed to create job");
+        let errorMessage = data.error || "Failed to create job";
+        if (data.details) {
+          errorMessage += ": " + data.details.map((d: any) => d.message).join(", ");
+        }
+        throw new Error(errorMessage);
       }
 
       setSuccess(true);
@@ -221,6 +225,7 @@ export default function JobPostingForm() {
             value={formData.title}
             onChange={handleChange}
             placeholder="e.g. Senior Frontend Engineer"
+            minLength={3}
             className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>
@@ -438,6 +443,7 @@ export default function JobPostingForm() {
             value={formData.description}
             onChange={handleChange}
             placeholder="Describe the role, team, and company..."
+            minLength={10}
             className="w-full rounded-md border border-gray-300 dark:border-gray-600 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
           />
         </div>

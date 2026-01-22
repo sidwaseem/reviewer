@@ -22,6 +22,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "CV not found" }, { status: 404 });
     }
 
+
     if (!cv.rawText && !cv.parsedData) {
       return NextResponse.json(
         { error: "CV has no text content to analyze" },

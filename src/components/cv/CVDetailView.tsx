@@ -11,6 +11,7 @@ import {
   Loader2,
   ArrowLeft,
   Briefcase,
+  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -29,6 +30,7 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
   );
   const [analyzing, setAnalyzing] = useState(false);
   const [extractingSkills, setExtractingSkills] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
   const parsedData = cv.parsedData ? JSON.parse(cv.parsedData) : null;
@@ -37,6 +39,7 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
 
   const handleAnalyze = async () => {
     setAnalyzing(true);
+    setError(null);
     try {
       const response = await fetch("/api/cv/analyze", {
         method: "POST",
@@ -46,9 +49,13 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
 
       if (response.ok) {
         router.refresh();
+      } else {
+        const data = await response.json();
+        setError(data.error || "Analysis failed. Please try again.");
       }
     } catch (error) {
       console.error("Analysis failed", error);
+      setError("An unexpected error occurred during analysis.");
     } finally {
       setAnalyzing(false);
     }
@@ -56,6 +63,7 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
 
   const handleExtractSkills = async () => {
     setExtractingSkills(true);
+    setError(null);
     try {
       const response = await fetch("/api/cv/skills", {
         method: "POST",
@@ -65,9 +73,13 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
 
       if (response.ok) {
         router.refresh();
+      } else {
+        const data = await response.json();
+        setError(data.error || "Skills extraction failed. Please try again.");
       }
     } catch (error) {
       console.error("Skills extraction failed", error);
+      setError("An unexpected error occurred during skills extraction.");
     } finally {
       setExtractingSkills(false);
     }
@@ -89,11 +101,10 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
               {parsedData?.personalInfo?.fullName || cv.fileName}
             </h1>
             <span
-              className={`ml-4 px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                latestAnalysis
-                  ? "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300"
-                  : "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300"
-              }`}
+              className={`ml-4 px-2.5 py-0.5 rounded-full text-xs font-medium ${latestAnalysis
+                ? "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300"
+                : "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300"
+                }`}
             >
               {latestAnalysis ? "Analyzed" : "Pending Analysis"}
             </span>
@@ -102,55 +113,50 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
           <div className="flex space-x-8">
             <button
               onClick={() => setActiveTab("analysis")}
-              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
-                activeTab === "analysis"
-                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
-                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
-              }`}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === "analysis"
+                ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
+                }`}
             >
               <Cpu className="h-4 w-4 mr-2" />
               AI Analysis
             </button>
             <button
               onClick={() => setActiveTab("skills")}
-              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
-                activeTab === "skills"
-                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
-                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
-              }`}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === "skills"
+                ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
+                }`}
             >
               <Code className="h-4 w-4 mr-2" />
               Skills
             </button>
             <button
               onClick={() => setActiveTab("matches")}
-              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
-                activeTab === "matches"
-                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
-                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
-              }`}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === "matches"
+                ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
+                }`}
             >
               <Briefcase className="h-4 w-4 mr-2" />
               Matches
             </button>
             <button
               onClick={() => setActiveTab("parsed")}
-              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
-                activeTab === "parsed"
-                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
-                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
-              }`}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === "parsed"
+                ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
+                }`}
             >
               <FileText className="h-4 w-4 mr-2" />
               Parsed Data
             </button>
             <button
               onClick={() => setActiveTab("raw")}
-              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
-                activeTab === "raw"
-                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
-                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
-              }`}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === "raw"
+                ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
+                }`}
             >
               <AlignLeft className="h-4 w-4 mr-2" />
               Raw Text
@@ -161,9 +167,56 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        {error && (
+          <div className="rounded-md bg-red-50 dark:bg-red-900/50 p-4 mb-6">
+            <div className="flex">
+              <div className="flex-shrink-0">
+                <XCircle className="h-5 w-5 text-red-400" aria-hidden="true" />
+              </div>
+              <div className="ml-3">
+                <h3 className="text-sm font-medium text-red-800 dark:text-red-200">
+                  Error
+                </h3>
+                <div className="mt-2 text-sm text-red-700 dark:text-red-300">
+                  <p>{error}</p>
+                </div>
+              </div>
+              <div className="ml-auto pl-3">
+                <div className="-mx-1.5 -my-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setError(null)}
+                    className="inline-flex rounded-md bg-red-50 dark:bg-red-900/50 p-1.5 text-red-500 hover:bg-red-100 dark:hover:bg-red-900 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2 focus:ring-offset-red-50"
+                  >
+                    <span className="sr-only">Dismiss</span>
+                    <XCircle className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Analysis Tab */}
         {activeTab === "analysis" && (
           <div className="space-y-6">
+            {latestAnalysis && (
+              <div className="flex justify-end">
+                <button
+                  onClick={handleAnalyze}
+                  disabled={analyzing}
+                  className="inline-flex items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
+                >
+                  {analyzing ? (
+                    <Loader2 className="animate-spin -ml-1 mr-2 h-4 w-4" />
+                  ) : (
+                    <Cpu className="-ml-1 mr-2 h-4 w-4" />
+                  )}
+                  {analyzing ? "Analyzing..." : "Regenerate Analysis"}
+                </button>
+              </div>
+            )}
             {!latestAnalysis ? (
               <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 text-center">
                 <Cpu className="h-12 w-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />

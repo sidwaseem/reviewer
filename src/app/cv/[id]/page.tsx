@@ -5,20 +5,21 @@ import { notFound, redirect } from "next/navigation";
 import CVDetailView from "@/components/cv/CVDetailView";
 
 interface PageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
 export default async function CVDetailPage({ params }: PageProps) {
   const session = await getServerSession(authOptions);
+  const resolvedParams = await params;
 
   if (!session || !session.user) {
     redirect("/login");
   }
 
   const cv = await prisma.cV.findUnique({
-    where: { id: params.id },
+    where: { id: resolvedParams.id },
     include: {
       analyses: {
         orderBy: { createdAt: "desc" },
