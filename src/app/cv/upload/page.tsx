@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Upload,
   FileText,
@@ -17,7 +17,24 @@ export default function CVUploadPage() {
   const [error, setError] = useState<string | null>(null);
   const [parseResult, setParseResult] = useState<any | null>(null);
   const [analysisResult, setAnalysisResult] = useState<any | null>(null);
+  const [redirectCountdown, setRedirectCountdown] = useState<number | null>(null);
   const router = useRouter();
+
+  // Auto-redirect to CV detail page after analysis
+  useEffect(() => {
+    if (analysisResult && parseResult?.cvId && redirectCountdown === null) {
+      setRedirectCountdown(5);
+    }
+  }, [analysisResult, parseResult?.cvId, redirectCountdown]);
+
+  useEffect(() => {
+    if (redirectCountdown !== null && redirectCountdown > 0) {
+      const timer = setTimeout(() => setRedirectCountdown(redirectCountdown - 1), 1000);
+      return () => clearTimeout(timer);
+    } else if (redirectCountdown === 0 && parseResult?.cvId) {
+      router.push(`/cv/${parseResult.cvId}`);
+    }
+  }, [redirectCountdown, parseResult?.cvId, router]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -75,9 +92,21 @@ export default function CVUploadPage() {
       }
 
       const data = await response.json();
+
+      // Validate analysis result has required fields
+      if (!data.analysis) {
+        throw new Error("Analysis returned empty result");
+      }
+
+      // Ensure score exists and is valid
+      if (data.analysis.score === null || data.analysis.score === undefined) {
+        console.warn("Analysis completed but score is missing");
+      }
+
       setAnalysisResult(data.analysis);
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || "Failed to analyze CV. Please try again.");
+      // Allow retry by not clearing parseResult
     } finally {
       setAnalyzing(false);
     }
@@ -223,17 +252,34 @@ export default function CVUploadPage() {
                 <span className="text-lg font-medium">Analysis Complete!</span>
               </div>
 
+              {/* Auto-redirect notice */}
+              {redirectCountdown !== null && redirectCountdown > 0 && (
+                <div className="text-center text-sm text-gray-500">
+                  Redirecting to full analysis in {redirectCountdown} seconds...
+                  <button
+                    onClick={() => setRedirectCountdown(null)}
+                    className="ml-2 text-indigo-600 hover:text-indigo-500 underline"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+
               <div className="bg-white border rounded-lg p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-xl font-bold">Overall Score</h2>
                   <span className="text-3xl font-bold text-indigo-600">
-                    {analysisResult.score}/100
+                    {analysisResult.score !== null && analysisResult.score !== undefined
+                      ? `${analysisResult.score}/100`
+                      : "Calculating..."}
                   </span>
                 </div>
 
                 <div className="border-t pt-4">
                   <h3 className="font-semibold mb-2">Summary</h3>
-                  <p className="text-gray-700">{analysisResult.summary}</p>
+                  <p className="text-gray-700">
+                    {analysisResult.summary || "Analysis summary is being generated..."}
+                  </p>
                 </div>
 
                 <div className="border-t pt-4">
@@ -241,28 +287,48 @@ export default function CVUploadPage() {
                     Top Recommendations
                   </h3>
                   <ul className="list-disc pl-5 space-y-1 text-gray-700">
-                    {/* Assuming recommendations is a JSON string or array depending on implementation */}
-                    {typeof analysisResult.recommendations === "string" ? (
-                      JSON.parse(analysisResult.recommendations).map(
-                        (rec: string, i: number) => <li key={i}>{rec}</li>,
-                      )
-                    ) : Array.isArray(analysisResult.recommendations) ? (
-                      analysisResult.recommendations.map(
-                        (rec: string, i: number) => <li key={i}>{rec}</li>,
-                      )
-                    ) : (
-                      <li>Check detailed report for recommendations.</li>
-                    )}
+                    {(() => {
+                      try {
+                        let recommendations: string[] = [];
+                        if (typeof analysisResult.recommendations === "string") {
+                          recommendations = JSON.parse(analysisResult.recommendations);
+                        } else if (Array.isArray(analysisResult.recommendations)) {
+                          recommendations = analysisResult.recommendations;
+                        }
+                        if (recommendations.length > 0) {
+                          return recommendations.map((rec: string, i: number) => (
+                            <li key={i}>{rec}</li>
+                          ));
+                        }
+                        return <li>View full report for detailed recommendations.</li>;
+                      } catch {
+                        return <li>View full report for detailed recommendations.</li>;
+                      }
+                    })()}
                   </ul>
                 </div>
               </div>
 
-              <button
-                onClick={() => router.push("/dashboard")}
-                className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700"
-              >
-                Go to Dashboard
-              </button>
+              <div className="flex space-x-4">
+                <button
+                  onClick={() => {
+                    setRedirectCountdown(null);
+                    router.push(`/cv/${parseResult.cvId}`);
+                  }}
+                  className="flex-1 flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
+                >
+                  View Full Analysis
+                </button>
+                <button
+                  onClick={() => {
+                    setRedirectCountdown(null);
+                    router.push("/dashboard");
+                  }}
+                  className="flex-1 flex justify-center py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+                >
+                  Go to Dashboard
+                </button>
+              </div>
             </div>
           )}
         </div>

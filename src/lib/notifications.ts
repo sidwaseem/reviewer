@@ -4,7 +4,9 @@ export type NotificationType =
   | "NEW_MATCH"
   | "CV_ANALYZED"
   | "JOB_APPLICATION"
-  | "APPLICATION_STATUS_UPDATE";
+  | "APPLICATION_STATUS_UPDATE"
+  | "CV_ANALYSIS"
+  | "APPLICATION_CONFIRMATION";
 
 interface CreateNotificationParams {
   userId: string;

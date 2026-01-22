@@ -56,6 +56,7 @@ OPENAI_MODEL="gpt-4-turbo-preview"
 dummy data
 npx prisma db seed
 dymmy users password: password123
+
 ```
 
 ### 3. Database Setup (Docker)
@@ -101,6 +102,8 @@ npx prisma generate
 
 # Push schema to the database
 npx prisma db push
+
+sample data stored in database/sample-db.zip
 ```
 
 To visualize and manage your data, you can use Prisma Studio:

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getAIService } from "@/lib/ai/instance";
 import { AITaskType } from "@/lib/ai/types/ai-types";
 import { CVAnalysis } from "@/lib/ai/types/cv-types";
+import { createNotification } from "@/lib/notifications";
 
 export async function POST(request: NextRequest) {
   try {
@@ -70,6 +71,17 @@ export async function POST(request: NextRequest) {
     await prisma.cV.update({
       where: { id: cvId },
       data: { status: "ANALYZED" },
+    });
+
+    // Create notification for user
+    await createNotification({
+      userId: cv.userId,
+      type: "CV_ANALYSIS",
+      title: "CV Analysis Complete",
+      message: `Your CV analysis is ready with a score of ${analysisResult.overallScore}/100`,
+      relatedType: "CV",
+      relatedId: cv.id,
+      actionUrl: `/cv/${cv.id}`,
     });
 
     return NextResponse.json({

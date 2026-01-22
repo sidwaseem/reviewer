@@ -10,6 +10,8 @@ import {
   ChevronRight,
   CheckCircle,
 } from "lucide-react";
+import { Alert } from "@/components/shared/Alert";
+import { parseAPIError } from "@/lib/utils/errors";
 
 interface CVMatchesViewProps {
   cvId: string;
@@ -58,7 +60,7 @@ export default function CVMatchesView({
 
       router.refresh(); // Refresh server data
     } catch (err: any) {
-      setError(err.message);
+      setError(parseAPIError(err));
     } finally {
       setLoading(false);
     }
@@ -105,9 +107,12 @@ export default function CVMatchesView({
       </div>
 
       {error && (
-        <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 p-4 rounded-md">
-          {error}
-        </div>
+        <Alert
+          variant="error"
+          title="Matching Failed"
+          message={error}
+          onClose={() => setError(null)}
+        />
       )}
 
       {matches.length === 0 && !loading ? (

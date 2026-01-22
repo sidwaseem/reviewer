@@ -74,13 +74,14 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Notify Employer
+    // Get job details
     const job = await prisma.job.findUnique({
       where: { id: validatedData.jobId },
-      select: { employerId: true, title: true }
+      select: { employerId: true, title: true, company: { select: { name: true } } }
     });
 
     if (job) {
+      // Notify Employer
       await createNotification({
         userId: job.employerId,
         type: "JOB_APPLICATION",
@@ -89,6 +90,17 @@ export async function POST(req: NextRequest) {
         relatedType: "Application",
         relatedId: application.id,
         actionUrl: `/dashboard/jobs/${validatedData.jobId}`
+      });
+
+      // Notify Applicant
+      await createNotification({
+        userId: userId,
+        type: "APPLICATION_CONFIRMATION",
+        title: "Application Submitted",
+        message: `Your application for ${job.title} at ${job.company?.name || 'the company'} has been submitted successfully`,
+        relatedType: "Application",
+        relatedId: application.id,
+        actionUrl: `/jobs/${validatedData.jobId}`
       });
     }
 
