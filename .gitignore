@@ -29,3 +29,11 @@ node_modules/
 .claude/*
 .next
 .env
+ai-service/venv/
+ai-service/app/services/__pycache__/
+ai-service/app/utils/__pycache__/
+ai-service/app/schemas/__pycache__/
+
+ai-service/app/api/routes/__pycache__/
+ai-service/app/api/__pycache__/
+*.pyc

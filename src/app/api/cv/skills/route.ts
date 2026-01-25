@@ -3,11 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { getAIService } from "@/lib/ai/instance";
 import { AITaskType } from "@/lib/ai/types/ai-types";
 import { ExtractedSkills, SkillProficiency } from "@/lib/ai/types/cv-types";
+import { skillsCacheService } from "@/lib/cache";
 
-// SkillLevel as string union type to match database schema
-type SkillLevel = "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
-
-// Helper to map proficiency string to string
+// Helper to map proficiency string to database level
 function mapProficiencyToLevel(proficiency: SkillProficiency): string {
   switch (proficiency.toLowerCase()) {
     case "beginner":
@@ -25,11 +23,31 @@ function mapProficiencyToLevel(proficiency: SkillProficiency): string {
 
 export async function POST(request: NextRequest) {
   try {
-    const { cvId } = await request.json();
+    const { cvId, forceRefresh } = await request.json();
 
     if (!cvId) {
       return NextResponse.json({ error: "CV ID is required" }, { status: 400 });
     }
+
+    // CACHE CHECK: Look for existing skills extraction
+    if (!forceRefresh) {
+      const cached = await skillsCacheService.get(cvId);
+
+      if (cached.hit && cached.data) {
+        console.log(`[Skills Extraction] Cache HIT - CV: ${cvId}`);
+        return NextResponse.json({
+          success: true,
+          processedCount: cached.data.skills.length,
+          extractedSkills: cached.data.extractedSkills,
+          skills: cached.data.skills,
+          fromCache: true,
+          cachedAt: cached.cachedAt,
+          message: "Skills retrieved from cache.",
+        });
+      }
+    }
+
+    console.log(`[Skills Extraction] Cache MISS - processing with AI`);
 
     // Fetch CV
     const cv = await prisma.cV.findUnique({
@@ -46,6 +64,12 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    // Mark any existing skill assessments as not latest
+    await prisma.analysis.updateMany({
+      where: { cvId, type: "SKILL_ASSESSMENT" },
+      data: { isLatest: false },
+    });
 
     // Prepare input for AI
     const cvContent = cv.rawText || JSON.stringify(cv.parsedData);
@@ -77,29 +101,25 @@ export async function POST(request: NextRequest) {
       ...extractedSkills.technical.devops,
       ...extractedSkills.technical.tools,
       ...extractedSkills.technical.other,
-      // Map soft skills if needed, but schema might differentiate or store them differently
-      // For now focusing on technical skills which usually map to "Skill" entity
     ];
 
     let processedCount = 0;
 
     // Process each skill
     for (const skillItem of skillsToProcess) {
-      // 1. Find or create the master Skill
       const slug = skillItem.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
       const skill = await prisma.skill.upsert({
         where: { slug },
-        update: {}, // Don't update if exists
+        update: {},
         create: {
           name: skillItem.name,
           slug,
-          category: "Technical", // Simplified
+          category: "Technical",
           description: skillItem.context,
         },
       });
 
-      // 2. Create CVSkill entry
       await prisma.cVSkill.upsert({
         where: {
           cvId_skillId: {
@@ -128,28 +148,70 @@ export async function POST(request: NextRequest) {
       processedCount++;
     }
 
-    // Also store the raw analysis
+    // Store the analysis (for future cache hits)
     await prisma.analysis.create({
       data: {
         cvId: cv.id,
         type: "SKILL_ASSESSMENT",
-        score: null, // Could calculate a score based on skills
+        score: null,
         summary: `Extracted ${processedCount} technical skills.`,
         findings: JSON.stringify(extractedSkills),
         recommendations: JSON.stringify(
           extractedSkills.overallAssessment.skillGaps || [],
         ),
         confidence: 0.9,
+        isLatest: true,
       },
     });
+
+    console.log(`[Skills Extraction] AI processing complete - ${processedCount} skills`);
 
     return NextResponse.json({
       success: true,
       processedCount,
       extractedSkills,
+      fromCache: false,
+      message: "Skills extracted successfully with AI.",
     });
   } catch (error) {
     console.error("Skills Extraction Error:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
+  }
+}
+
+/**
+ * GET endpoint to retrieve cached skills (no AI, SQL only)
+ */
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const cvId = searchParams.get("cvId");
+
+    if (!cvId) {
+      return NextResponse.json({ error: "CV ID is required" }, { status: 400 });
+    }
+
+    // Get skills directly from database (no AI)
+    const skills = await skillsCacheService.getSkillsFromDB(cvId);
+
+    return NextResponse.json({
+      success: true,
+      skills: skills.map((cs) => ({
+        id: cs.skill.id,
+        name: cs.skill.name,
+        category: cs.skill.category,
+        level: cs.level,
+        yearsOfExperience: cs.yearsOfExperience,
+        confidence: cs.confidence,
+      })),
+      count: skills.length,
+      source: "database",
+    });
+  } catch (error) {
+    console.error("Skills Retrieval Error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 },

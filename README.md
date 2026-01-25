@@ -15,6 +15,7 @@ Reviewer is a comprehensive platform connecting job seekers and employers, featu
 Ensure you have the following installed on your machine:
 
 - [Node.js](https://nodejs.org/) (v18 or higher recommended)
+- [Python](https://www.python.org/) (v3.10 or higher) for AI Microservice
 - [Docker](https://www.docker.com/) & Docker Compose (for the database)
 - npm, yarn, or pnpm
 
@@ -52,6 +53,11 @@ NEXTAUTH_URL="http://localhost:3000"
 # AI Configuration
 OPENAI_API_KEY="your-openai-api-key"
 OPENAI_MODEL="gpt-4-turbo-preview"
+
+# Local LLM Configuration (Optional)
+LOCAL_LLM_ENABLED=false
+LOCAL_LLM_ENDPOINT="http://localhost:1234/v1"
+LOCAL_LLM_MODEL="mistralai/devstral-small-2-2512"
 
 dummy data
 npx prisma db seed
@@ -112,6 +118,35 @@ To visualize and manage your data, you can use Prisma Studio:
 npx prisma studio
 ```
 
+### 5. AI Microservice Setup (Python)
+
+The project includes a Python microservice for heavy AI tasks.
+
+**1. Create a virtual environment:**
+
+```bash
+cd ai-service
+python -m venv venv
+# On Windows:
+venv\Scripts\activate
+# On macOS/Linux:
+source venv/bin/activate
+```
+
+**2. Install Dependencies:**
+
+```bash
+pip install -r requirements.txt
+```
+
+**3. Run the Service:**
+
+```bash
+uvicorn app.main:app --reload
+```
+
+The service will run at `http://localhost:8000`.
+
 ## Running the Application
 
 ### Development Mode
@@ -150,3 +185,4 @@ npm start
 | `npx prisma db push`   | Sync schema with database |
 | `npx prisma studio`    | Open database GUI         |
 | `npm run lint`         | Run code linter           |
+| `uvicorn app.main:app` | Start AI Service (Python) |
