@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_
 from app.db import (
     get_db, CV, Analysis, Job, JobMatch, Skill, CVSkill,
-    Experience, Education, Certification, CVStatus, AnalysisType
+    Experience, Education, Certification, CVStatus, AnalysisType, Company
 )
 from app.schemas.cv_schemas import (
     CVAnalysisResponse, CVStatusEnum, AnalysisTypeEnum,
@@ -101,8 +101,8 @@ async def analyze_cv(
                 cvId=cv_id,
                 type=AnalysisType.ATS.value,
                 version=1,
-                score=ats_score * 100,  # Convert to 0-100 scale
-                grade=_score_to_grade(ats_score),
+                score=ats_score,  # Already 0-100 from ats_scorer
+                grade=_score_to_grade(ats_score / 100),  # Convert to 0-1 for grading
                 summary=summary,
                 findings=json.dumps({
                     "personal_info": personal_info.dict(),
@@ -128,7 +128,7 @@ async def analyze_cv(
                 personal_info=personal_info,
                 professional_info=professional_info,
                 skills=skills,
-                ats_score=ats_score * 100,
+                ats_score=ats_score,  # Already 0-100 from ats_scorer
                 ats_breakdown=ats_breakdown,
                 ats_suggestions=ats_suggestions,
                 status=CVStatusEnum(cv.status),
@@ -265,18 +265,29 @@ async def match_jobs(
                 total_matches=0
             )
 
+        # Fetch company names for jobs
+        company_ids = [job.companyId for job in jobs if job.companyId]
+        companies_map = {}
+        if company_ids:
+            company_result = await db.execute(
+                select(Company).where(Company.id.in_(company_ids))
+            )
+            companies = company_result.scalars().all()
+            companies_map = {c.id: c.name for c in companies}
+
         # Parse analysis findings
         findings = json.loads(analysis.findings) if analysis.findings else {}
         skills = Skills(**findings.get("skills", {})) if findings.get("skills") else Skills()
         professional_info = ProfessionalInfo(**findings.get("professional_info", {})) if findings.get("professional_info") else ProfessionalInfo()
 
-        # Match jobs
+        # Match jobs with company names
         matches = await job_matcher.match_jobs(
             analysis.summary or "",
             skills,
             professional_info,
             jobs,
-            top_n
+            top_n,
+            companies_map
         )
 
         # Delete old matches for this CV
@@ -287,16 +298,20 @@ async def match_jobs(
         for old_match in old_matches:
             await db.delete(old_match)
 
-        # Store new matches
+        # Store new matches (scores from job_matcher are 0-1, convert to 0-100)
         match_responses = []
         for match in matches:
+            overall_score = match["match_score"] * 100
+            skill_score = match.get("match_breakdown", {}).get("skills", 0) * 100 if match.get("match_breakdown") else None
+            exp_score = match.get("match_breakdown", {}).get("experience", 0) * 100 if match.get("match_breakdown") else None
+
             job_match = JobMatch(
                 id=generate_cuid(),
                 cvId=cv_id,
                 jobId=match["job_id"],
-                overallScore=match["match_score"] * 100,  # Convert to 0-100
-                skillScore=match.get("match_breakdown", {}).get("skills", 0) * 100 if match.get("match_breakdown") else None,
-                experienceScore=match.get("match_breakdown", {}).get("experience", 0) * 100 if match.get("match_breakdown") else None,
+                overallScore=overall_score,
+                skillScore=skill_score,
+                experienceScore=exp_score,
                 matchDetails=json.dumps(match.get("match_breakdown")),
                 strengths=json.dumps(match.get("match_reasons", [])),
                 gaps=json.dumps([]),
@@ -309,7 +324,9 @@ async def match_jobs(
                 job_title=match["job_title"],
                 company=match["company"],
                 location=match.get("location"),
-                match_score=match["match_score"] * 100,
+                match_score=overall_score,
+                skill_score=skill_score,
+                experience_score=exp_score,
                 match_breakdown=match.get("match_breakdown", {}),
                 match_reasons=match.get("match_reasons", []),
                 strengths=match.get("match_reasons", []),

@@ -25,8 +25,8 @@ pypdf2==3.0.1
 python-docx==1.1.0
 
 # Vector Search & Embeddings
-faiss-cpu==1.7.4
-sentence-transformers==2.3.1
+faiss-cpu>=1.7.4
+sentence-transformers>=2.3.1
 
 # Utilities
 requests==2.31.0

@@ -1,18 +1,21 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
+from typing import Optional
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")
+
     PROJECT_NAME: str = "CV Reviewer AI Service"
     API_V1_STR: str = "/api/v1"
     
     # Database Configuration
-    DATABASE_URL: str = "postgresql+asyncpg://user:password@localhost:5432/cv_analyzer"
+    DATABASE_URL: str
     DATABASE_ECHO: bool = False
     
     # AI Configuration - LangChain/LLM
-    OPENAI_API_KEY: str | None = None
-    OPENAI_API_BASE: str | None = None  # For local LLM providers (e.g., http://localhost:1234/v1)
-    LLM_MODEL: str = "gpt-3.5-turbo"  # or gpt-4, gpt-4-turbo, or local model name
+    OPENAI_API_KEY: Optional[str] = None
+    OPENAI_API_BASE: Optional[str] = None
+    LLM_MODEL: str = "gpt-3.5-turbo"
     LLM_TEMPERATURE: float = 0.1
     LLM_MAX_TOKENS: int = 2000
     
@@ -38,10 +41,6 @@ class Settings(BaseSettings):
     
     # Recommendation Configuration
     MAX_RECOMMENDATIONS: int = 5
-    
-    class Config:
-        env_file = ".env"
-        extra = "ignore"  # Ignore extra env vars not defined in Settings
 
 settings = Settings()
 

@@ -8,21 +8,142 @@ import {
   Briefcase,
   Star,
   ChevronRight,
-  CheckCircle,
 } from "lucide-react";
 import { Alert } from "@/components/shared/Alert";
 import { parseAPIError } from "@/lib/utils/errors";
+
+interface NormalizedMatch {
+  id: string;
+  jobId: string;
+  jobTitle: string;
+  company: string;
+  location: string;
+  overallScore: number;
+  skillScore: number;
+  experienceScore: number;
+  educationScore: number;
+  strengths: string[];
+  gaps: string[];
+}
 
 interface CVMatchesViewProps {
   cvId: string;
   initialMatches?: any[];
 }
 
+/**
+ * Round a number to 2 decimal places
+ */
+function roundScore(value: any): number {
+  const num = parseFloat(value);
+  if (isNaN(num)) return 0;
+  return Math.round(num * 100) / 100;
+}
+
+/**
+ * Normalize match data from various API response formats
+ */
+function normalizeMatch(match: any, index: number): NormalizedMatch | null {
+  if (!match) return null;
+
+  try {
+    // Handle different response structures
+    const jobId = match.jobId || match.job_id || match.job?.id || `unknown-${index}`;
+    const jobTitle = match.job?.title || match.jobTitle || match.job_title || "Unknown Position";
+    const company = match.job?.company?.name || match.companyName || match.company || "Confidential";
+    const location = match.job?.location || match.location || "Not specified";
+
+    // Handle scores - could be 0-1 or 0-100 scale
+    let overallScore = parseFloat(match.overallScore ?? match.match_score ?? 0);
+    let skillScore = parseFloat(match.skillScore ?? match.skill_score ?? 0);
+    let experienceScore = parseFloat(match.experienceScore ?? match.experience_score ?? 0);
+    let educationScore = parseFloat(match.educationScore ?? match.education_score ?? 0);
+
+    // Normalize to 0-100 scale if values are between 0-1
+    if (overallScore > 0 && overallScore <= 1) overallScore *= 100;
+    if (skillScore > 0 && skillScore <= 1) skillScore *= 100;
+    if (experienceScore > 0 && experienceScore <= 1) experienceScore *= 100;
+    if (educationScore > 0 && educationScore <= 1) educationScore *= 100;
+
+    // Parse strengths - handle string, array, or JSON string
+    let strengths: string[] = [];
+    const rawStrengths = match.strengths || match.match_reasons || [];
+    if (typeof rawStrengths === "string") {
+      try {
+        const parsed = JSON.parse(rawStrengths);
+        strengths = Array.isArray(parsed) ? parsed : [rawStrengths];
+      } catch {
+        strengths = rawStrengths ? [rawStrengths] : [];
+      }
+    } else if (Array.isArray(rawStrengths)) {
+      strengths = rawStrengths;
+    }
+
+    // Parse gaps
+    let gaps: string[] = [];
+    const rawGaps = match.gaps || [];
+    if (typeof rawGaps === "string") {
+      try {
+        const parsed = JSON.parse(rawGaps);
+        gaps = Array.isArray(parsed) ? parsed : [rawGaps];
+      } catch {
+        gaps = rawGaps ? [rawGaps] : [];
+      }
+    } else if (Array.isArray(rawGaps)) {
+      gaps = rawGaps;
+    }
+
+    return {
+      id: match.id || `match-${jobId}-${index}`,
+      jobId,
+      jobTitle,
+      company,
+      location,
+      overallScore: roundScore(overallScore),
+      skillScore: roundScore(skillScore),
+      experienceScore: roundScore(experienceScore),
+      educationScore: roundScore(educationScore),
+      strengths,
+      gaps,
+    };
+  } catch (err) {
+    console.error("Error normalizing match:", err, match);
+    return null;
+  }
+}
+
+/**
+ * Normalize API response to array of matches
+ */
+function normalizeMatches(response: any): NormalizedMatch[] {
+  if (!response) return [];
+
+  // Handle different response structures
+  let rawMatches: any[] = [];
+
+  if (Array.isArray(response)) {
+    rawMatches = response;
+  } else if (response.matches && Array.isArray(response.matches)) {
+    rawMatches = response.matches;
+  } else if (response.data && Array.isArray(response.data)) {
+    rawMatches = response.data;
+  } else if (typeof response === "object" && response.jobId) {
+    // Single match object
+    rawMatches = [response];
+  }
+
+  return rawMatches
+    .map((match, index) => normalizeMatch(match, index))
+    .filter((m): m is NormalizedMatch => m !== null);
+}
+
 export default function CVMatchesView({
   cvId,
   initialMatches = [],
 }: CVMatchesViewProps) {
-  const [matches, setMatches] = useState<any[]>(initialMatches);
+  const [matches, setMatches] = useState<NormalizedMatch[]>(() =>
+    normalizeMatches(initialMatches)
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const searchParams = useSearchParams();
@@ -34,32 +155,34 @@ export default function CVMatchesView({
     setError(null);
 
     try {
-      // Find matches (batch or single)
       const res = await fetch("/api/jobs/match", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ cvId, jobId }),
       });
 
+      const result = await res.json();
+
       if (!res.ok) {
-        throw new Error("Failed to find matches");
+        throw new Error(result.error || "Failed to find matches");
       }
 
-      const result = await res.json();
+      const normalizedMatches = normalizeMatches(result);
 
       if (jobId) {
         // If single match, add/update in list
         setMatches((prev) => {
           const existing = prev.filter((m) => m.jobId !== jobId);
-          return [result, ...existing];
+          const newMatch = normalizedMatches.find((m) => m.jobId === jobId);
+          return newMatch ? [newMatch, ...existing] : prev;
         });
       } else {
-        // Batch match returns array
-        setMatches(result);
+        setMatches(normalizedMatches);
       }
 
-      router.refresh(); // Refresh server data
+      router.refresh();
     } catch (err: any) {
+      console.error("Match error:", err);
       setError(parseAPIError(err));
     } finally {
       setLoading(false);
@@ -69,7 +192,6 @@ export default function CVMatchesView({
   useEffect(() => {
     const matchJobId = searchParams.get("matchJob");
     if (matchJobId && !hasAutoMatched.current) {
-      // Check if we already have a match for this job
       const existingMatch = matches.find((m) => m.jobId === matchJobId);
       if (!existingMatch) {
         hasAutoMatched.current = true;
@@ -78,11 +200,20 @@ export default function CVMatchesView({
     }
   }, [searchParams, matches]);
 
+  // Re-normalize initial matches when they change
+  useEffect(() => {
+    if (initialMatches && initialMatches.length > 0) {
+      setMatches(normalizeMatches(initialMatches));
+    }
+  }, [initialMatches]);
+
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h3 className="text-lg font-medium text-gray-900 dark:text-white">Job Matches</h3>
+          <h3 className="text-lg font-medium text-gray-900 dark:text-white">
+            Job Matches
+          </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400">
             AI-powered job recommendations based on your CV profile.
           </p>
@@ -127,20 +258,20 @@ export default function CVMatchesView({
         </div>
       ) : (
         <div className="grid gap-4">
-          {matches.map((match: any) => (
+          {matches.map((match) => (
             <div
               key={match.id}
               className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6 hover:shadow-md transition-shadow"
             >
               <div className="flex justify-between items-start">
                 <div className="flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h4 className="text-lg font-semibold text-gray-900 dark:text-white">
                       <Link
                         href={`/jobs/${match.jobId}`}
                         className="hover:text-indigo-600 dark:hover:text-indigo-400"
                       >
-                        {match.job?.title || "Unknown Job"}
+                        {match.jobTitle}
                       </Link>
                     </h4>
                     <span
@@ -152,12 +283,11 @@ export default function CVMatchesView({
                             : "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300"
                       }`}
                     >
-                      {match.overallScore}% Match
+                      {match.overallScore.toFixed(2)}% Match
                     </span>
                   </div>
                   <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                    {match.job?.company?.name || "Confidential"} •{" "}
-                    {match.job?.location || "Remote"}
+                    {match.company} • {match.location}
                   </p>
                 </div>
                 <Link
@@ -174,7 +304,7 @@ export default function CVMatchesView({
                     Skills
                   </div>
                   <div className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">
-                    {match.skillScore || 0}%
+                    {match.skillScore.toFixed(2)}%
                   </div>
                 </div>
                 <div>
@@ -182,7 +312,7 @@ export default function CVMatchesView({
                     Experience
                   </div>
                   <div className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">
-                    {match.experienceScore || 0}%
+                    {match.experienceScore.toFixed(2)}%
                   </div>
                 </div>
                 <div>
@@ -190,31 +320,33 @@ export default function CVMatchesView({
                     Education
                   </div>
                   <div className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">
-                    {match.educationScore || 0}%
+                    {match.educationScore.toFixed(2)}%
                   </div>
                 </div>
               </div>
 
-              {match.strengths && (
+              {match.strengths.length > 0 && (
                 <div className="mt-4 bg-green-50 dark:bg-green-900/20 p-3 rounded-md">
                   <h5 className="text-xs font-bold text-green-800 dark:text-green-300 uppercase mb-2">
                     Why it's a match
                   </h5>
                   <ul className="list-disc list-inside text-sm text-green-700 dark:text-green-400 space-y-1">
-                    {(() => {
-                      try {
-                        const strengths = JSON.parse(match.strengths);
-                        return Array.isArray(strengths) ? (
-                          strengths
-                            .slice(0, 2)
-                            .map((s, i) => <li key={i}>{s}</li>)
-                        ) : (
-                          <li>Strong overall profile fit</li>
-                        );
-                      } catch {
-                        return <li>Strong profile fit</li>;
-                      }
-                    })()}
+                    {match.strengths.slice(0, 3).map((s, i) => (
+                      <li key={i}>{s}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {match.gaps.length > 0 && (
+                <div className="mt-3 bg-amber-50 dark:bg-amber-900/20 p-3 rounded-md">
+                  <h5 className="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase mb-2">
+                    Areas to improve
+                  </h5>
+                  <ul className="list-disc list-inside text-sm text-amber-700 dark:text-amber-400 space-y-1">
+                    {match.gaps.slice(0, 2).map((g, i) => (
+                      <li key={i}>{g}</li>
+                    ))}
                   </ul>
                 </div>
               )}

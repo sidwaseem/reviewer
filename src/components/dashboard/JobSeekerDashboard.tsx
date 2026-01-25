@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { FileText, Calendar, Clock } from "lucide-react";
+import { FileText, Calendar, Star, Globe, MoreVertical } from "lucide-react";
+import CVListActions from "@/components/cv/CVListActions";
 
 export default async function JobSeekerDashboard({ userId }: { userId: string }) {
     const user = await prisma.user.findUnique({
@@ -9,7 +10,10 @@ export default async function JobSeekerDashboard({ userId }: { userId: string })
     });
 
     const cvs = await prisma.cV.findMany({
-        where: { userId },
+        where: {
+            userId,
+            deletedAt: null, // Only show non-deleted CVs
+        },
         orderBy: { createdAt: "desc" },
         take: 5,
         include: {
@@ -22,21 +26,27 @@ export default async function JobSeekerDashboard({ userId }: { userId: string })
 
     return (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8">
-            {/* CV Upload Card */}
+            {/* CV Management Card */}
             <div className="overflow-hidden rounded-lg bg-white dark:bg-gray-800 shadow">
                 <div className="px-4 py-5 sm:p-6">
                     <h3 className="text-base font-semibold leading-6 text-gray-900 dark:text-white">
-                        Upload CV
+                        Manage CVs
                     </h3>
                     <div className="mt-2 max-w-xl text-sm text-gray-500 dark:text-gray-400">
-                        <p>Upload a new CV to get instant AI analysis and feedback.</p>
+                        <p>Upload, edit, and manage your CVs for AI analysis and job matching.</p>
                     </div>
-                    <div className="mt-5">
+                    <div className="mt-5 flex gap-3">
                         <Link
                             href="/cv/upload"
                             className="inline-flex items-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                         >
                             Upload CV
+                        </Link>
+                        <Link
+                            href="/cv"
+                            className="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 dark:bg-gray-800 dark:text-white dark:ring-gray-600 dark:hover:bg-gray-700"
+                        >
+                            View All CVs
                         </Link>
                     </div>
                 </div>
@@ -102,52 +112,74 @@ export default async function JobSeekerDashboard({ userId }: { userId: string })
                         cvs.map((cv: any) => {
                             const latestAnalysis = cv.analyses[0];
                             return (
-                                <li key={cv.id}>
-                                    <Link
-                                        href={`/cv/${cv.id}`}
-                                        className="block hover:bg-gray-50 dark:hover:bg-gray-700"
-                                    >
-                                        <div className="px-4 py-4 sm:px-6">
-                                            <div className="flex items-center justify-between">
-                                                <div className="truncate text-sm font-medium text-indigo-600 dark:text-indigo-400">
+                                <li key={cv.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
+                                    <div className="px-4 py-4 sm:px-6">
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex items-center min-w-0 flex-1">
+                                                <Link
+                                                    href={`/cv/${cv.id}`}
+                                                    className="truncate text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300"
+                                                >
                                                     {cv.title || cv.fileName}
-                                                </div>
-                                                <div className="ml-2 flex flex-shrink-0">
-                                                    <span
-                                                        className={`inline-flex rounded-full px-2 text-xs font-semibold leading-5 ${latestAnalysis
-                                                            ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
-                                                            : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300"
-                                                            }`}
-                                                    >
-                                                        {latestAnalysis
-                                                            ? `Score: ${latestAnalysis.score}`
-                                                            : "Parsed"}
+                                                </Link>
+                                                {cv.isPrimary && (
+                                                    <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300">
+                                                        <Star className="h-3 w-3 mr-1" />
+                                                        Primary
                                                     </span>
-                                                </div>
+                                                )}
+                                                {cv.isPublic && (
+                                                    <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
+                                                        <Globe className="h-3 w-3 mr-1" />
+                                                        Public
+                                                    </span>
+                                                )}
                                             </div>
-                                            <div className="mt-2 sm:flex sm:justify-between">
-                                                <div className="sm:flex">
-                                                    <div className="flex items-center text-sm text-gray-500 dark:text-gray-400">
-                                                        <FileText
-                                                            className="mr-1.5 h-5 w-5 flex-shrink-0 text-gray-400 dark:text-gray-500"
-                                                            aria-hidden="true"
-                                                        />
-                                                        {cv.fileName}
-                                                    </div>
-                                                </div>
-                                                <div className="mt-2 flex items-center text-sm text-gray-500 dark:text-gray-400 sm:mt-0">
-                                                    <Calendar
+                                            <div className="ml-2 flex flex-shrink-0 items-center space-x-2">
+                                                <span
+                                                    className={`inline-flex rounded-full px-2 text-xs font-semibold leading-5 ${latestAnalysis
+                                                        ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
+                                                        : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300"
+                                                        }`}
+                                                >
+                                                    {latestAnalysis
+                                                        ? `Score: ${typeof latestAnalysis.score === 'number' ? latestAnalysis.score.toFixed(2) : latestAnalysis.score}`
+                                                        : "Pending"}
+                                                </span>
+                                                <CVListActions
+                                                    cv={{
+                                                        id: cv.id,
+                                                        title: cv.title,
+                                                        fileName: cv.fileName,
+                                                        summary: cv.summary,
+                                                        isPrimary: cv.isPrimary,
+                                                        isPublic: cv.isPublic,
+                                                    }}
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="mt-2 sm:flex sm:justify-between">
+                                            <div className="sm:flex">
+                                                <div className="flex items-center text-sm text-gray-500 dark:text-gray-400">
+                                                    <FileText
                                                         className="mr-1.5 h-5 w-5 flex-shrink-0 text-gray-400 dark:text-gray-500"
                                                         aria-hidden="true"
                                                     />
-                                                    <p>
-                                                        Uploaded on{" "}
-                                                        {new Date(cv.createdAt).toLocaleDateString()}
-                                                    </p>
+                                                    {cv.fileName}
                                                 </div>
                                             </div>
+                                            <div className="mt-2 flex items-center text-sm text-gray-500 dark:text-gray-400 sm:mt-0">
+                                                <Calendar
+                                                    className="mr-1.5 h-5 w-5 flex-shrink-0 text-gray-400 dark:text-gray-500"
+                                                    aria-hidden="true"
+                                                />
+                                                <p>
+                                                    Uploaded on{" "}
+                                                    {new Date(cv.createdAt).toLocaleDateString()}
+                                                </p>
+                                            </div>
                                         </div>
-                                    </Link>
+                                    </div>
                                 </li>
                             );
                         })

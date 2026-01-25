@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAIService } from "@/lib/ai/instance";
-import { AITaskType } from "@/lib/ai/types/ai-types";
-import { CVAnalysis } from "@/lib/ai/types/cv-types";
+import { aiServiceClient, AIServiceError } from "@/lib/ai-service";
 import { createNotification } from "@/lib/notifications";
 import { analysisCacheService } from "@/lib/cache";
 
+/**
+ * POST endpoint to analyze a CV using the Python AI Service
+ */
 export async function POST(request: NextRequest) {
   try {
     const { cvId, forceRefresh } = await request.json();
@@ -14,9 +15,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "CV ID is required" }, { status: 400 });
     }
 
-    // CACHE CHECK: Look for existing analysis
+    // CACHE CHECK: Look for existing analysis (unless force refresh)
     if (!forceRefresh) {
-      const cached = await analysisCacheService.get(cvId, "OVERALL_SCORE");
+      const cached = await analysisCacheService.get(cvId, "ATS");
 
       if (cached.hit && cached.data) {
         console.log(`[CV Analysis] Cache HIT - CV: ${cvId}`);
@@ -37,9 +38,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    console.log(`[CV Analysis] Cache MISS - processing with AI`);
+    console.log(`[CV Analysis] Cache MISS - calling Python AI Service`);
 
-    // Fetch CV
+    // Fetch CV to verify it exists
     const cv = await prisma.cV.findUnique({
       where: { id: cvId },
     });
@@ -51,59 +52,23 @@ export async function POST(request: NextRequest) {
     if (!cv.rawText && !cv.parsedData) {
       return NextResponse.json(
         { error: "CV has no text content to analyze" },
-        { status: 400 },
+        { status: 400 }
       );
     }
 
-    // Mark existing analyses as not latest
-    await prisma.analysis.updateMany({
-      where: { cvId, type: "OVERALL_SCORE" },
-      data: { isLatest: false },
-    });
+    // Call Python AI Service for analysis
+    const analysisResult = await aiServiceClient.analyzeCV(cvId);
 
-    // Prepare input for AI
-    const cvContent = cv.rawText || JSON.stringify(cv.parsedData);
+    console.log(`[CV Analysis] Python AI Service complete - Score: ${analysisResult.ats_score}`);
 
-    // Analyze CV using AI
-    const aiService = getAIService();
-    const result = await aiService.executeTask({
-      id: crypto.randomUUID(),
-      type: "cv-analysis" as AITaskType,
-      complexity: "complex",
-      input: { cvText: cvContent },
-      priority: "normal",
-      createdAt: new Date(),
-    });
-
-    if (!result.success) {
-      return NextResponse.json(
-        { error: result.error?.message || "Failed to analyze CV" },
-        { status: 500 },
-      );
-    }
-
-    const analysisResult = result.data as CVAnalysis;
-
-    // Save analysis to database (for future cache hits)
-    const analysis = await prisma.analysis.create({
-      data: {
-        cvId: cv.id,
-        type: "OVERALL_SCORE",
-        score: analysisResult.overallScore,
-        summary: analysisResult.summary,
-        findings: JSON.stringify(analysisResult),
-        recommendations: JSON.stringify(
-          analysisResult.topPriorityActions?.map((a) => a.action) || [],
-        ),
-        confidence: 0.9,
+    // Fetch the analysis record created by Python service
+    const analysis = await prisma.analysis.findFirst({
+      where: {
+        cvId,
+        type: "ATS",
         isLatest: true,
       },
-    });
-
-    // Update CV status
-    await prisma.cV.update({
-      where: { id: cvId },
-      data: { status: "ANALYZED" },
+      orderBy: { createdAt: "desc" },
     });
 
     // Create notification for user
@@ -111,24 +76,45 @@ export async function POST(request: NextRequest) {
       userId: cv.userId,
       type: "CV_ANALYSIS",
       title: "CV Analysis Complete",
-      message: `Your CV analysis is ready with a score of ${analysisResult.overallScore}/100`,
+      message: `Your CV analysis is ready with an ATS score of ${analysisResult.ats_score?.toFixed(0)}/100`,
       relatedType: "CV",
       relatedId: cv.id,
       actionUrl: `/cv/${cv.id}`,
     });
 
-    console.log(`[CV Analysis] AI processing complete - Score: ${analysisResult.overallScore}`);
-
     return NextResponse.json({
-      analysis,
+      analysis: analysis || {
+        cvId,
+        type: "ATS",
+        score: analysisResult.ats_score,
+        summary: analysisResult.summary,
+        findings: {
+          personal_info: analysisResult.personal_info,
+          professional_info: analysisResult.professional_info,
+          skills: analysisResult.skills,
+          ats_breakdown: analysisResult.ats_breakdown,
+        },
+        recommendations: analysisResult.ats_suggestions,
+      },
       fromCache: false,
-      message: "CV analyzed successfully with AI.",
+      source: "python-ai-service",
+      message: "CV analyzed successfully with Python AI Service.",
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error("CV Analysis Error:", error);
+
+    // Handle AI Service errors
+    if (error.detail && error.status) {
+      const aiError = error as AIServiceError;
+      return NextResponse.json(
+        { error: aiError.detail },
+        { status: aiError.status }
+      );
+    }
+
     return NextResponse.json(
       { error: "Internal server error" },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }
@@ -146,6 +132,20 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "CV ID is required" }, { status: 400 });
     }
 
+    // Try to get from Python AI service first (for fresh data)
+    if (type === "analysis") {
+      try {
+        const analysis = await aiServiceClient.getCVAnalysis(cvId);
+        return NextResponse.json({
+          success: true,
+          analysis,
+          source: "python-ai-service",
+        });
+      } catch {
+        // Fall through to database lookup
+      }
+    }
+
     if (type === "dashboard") {
       // Get dashboard metrics from cached data
       const metrics = await analysisCacheService.getDashboardMetrics(cvId);
@@ -157,13 +157,23 @@ export async function GET(request: NextRequest) {
     }
 
     if (type === "recommendations") {
-      // Get improvement recommendations from cached analyses
-      const recommendations = await analysisCacheService.getRecommendations(cvId);
-      return NextResponse.json({
-        success: true,
-        recommendations,
-        source: "database",
-      });
+      // Try Python AI service first
+      try {
+        const recs = await aiServiceClient.getRecommendations(cvId);
+        return NextResponse.json({
+          success: true,
+          recommendations: recs.recommendations,
+          source: "python-ai-service",
+        });
+      } catch {
+        // Fall back to database
+        const recommendations = await analysisCacheService.getRecommendations(cvId);
+        return NextResponse.json({
+          success: true,
+          recommendations,
+          source: "database",
+        });
+      }
     }
 
     if (type === "all") {
@@ -194,7 +204,7 @@ export async function GET(request: NextRequest) {
     console.error("Analysis Retrieval Error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }

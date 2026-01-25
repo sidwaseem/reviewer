@@ -19,7 +19,10 @@ export default async function CVDetailPage({ params }: PageProps) {
   }
 
   const cv = await prisma.cV.findUnique({
-    where: { id: resolvedParams.id },
+    where: {
+      id: resolvedParams.id,
+      deletedAt: null, // Don't show deleted CVs
+    },
     include: {
       analyses: {
         orderBy: { createdAt: "desc" },

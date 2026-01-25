@@ -12,10 +12,16 @@ import {
   ArrowLeft,
   Briefcase,
   XCircle,
+  Pencil,
+  Trash2,
+  Star,
+  Globe,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import CVMatchesView from "./CVMatchesView";
+import CVEditModal from "./CVEditModal";
+import DeleteConfirmDialog from "./DeleteConfirmDialog";
 
 interface CVDetailViewProps {
   cv: any;
@@ -31,6 +37,8 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
   const [analyzing, setAnalyzing] = useState(false);
   const [extractingSkills, setExtractingSkills] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const router = useRouter();
 
   const parsedData = cv.parsedData ? JSON.parse(cv.parsedData) : null;
@@ -90,24 +98,54 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
       {/* Header */}
       <div className="bg-white dark:bg-gray-800 shadow">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex items-center mb-4">
-            <Link
-              href="/dashboard"
-              className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mr-4"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </Link>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              {parsedData?.personalInfo?.fullName || cv.fileName}
-            </h1>
-            <span
-              className={`ml-4 px-2.5 py-0.5 rounded-full text-xs font-medium ${latestAnalysis
-                ? "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300"
-                : "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300"
-                }`}
-            >
-              {latestAnalysis ? "Analyzed" : "Pending Analysis"}
-            </span>
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center">
+              <Link
+                href="/dashboard"
+                className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mr-4"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </Link>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+                {cv.title || parsedData?.personalInfo?.fullName || cv.fileName}
+              </h1>
+              {cv.isPrimary && (
+                <span className="ml-3 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-300">
+                  <Star className="h-3 w-3 mr-1" />
+                  Primary
+                </span>
+              )}
+              {cv.isPublic && (
+                <span className="ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300">
+                  <Globe className="h-3 w-3 mr-1" />
+                  Public
+                </span>
+              )}
+              <span
+                className={`ml-3 px-2.5 py-0.5 rounded-full text-xs font-medium ${latestAnalysis
+                  ? "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300"
+                  : "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300"
+                  }`}
+              >
+                {latestAnalysis ? "Analyzed" : "Pending Analysis"}
+              </span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={() => setShowEditModal(true)}
+                className="inline-flex items-center px-3 py-1.5 border border-gray-300 dark:border-gray-600 shadow-sm text-sm font-medium rounded-md text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              >
+                <Pencil className="h-4 w-4 mr-1.5" />
+                Edit
+              </button>
+              <button
+                onClick={() => setShowDeleteDialog(true)}
+                className="inline-flex items-center px-3 py-1.5 border border-red-300 dark:border-red-600 shadow-sm text-sm font-medium rounded-md text-red-700 dark:text-red-300 bg-white dark:bg-gray-700 hover:bg-red-50 dark:hover:bg-red-900/20 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+              >
+                <Trash2 className="h-4 w-4 mr-1.5" />
+                Delete
+              </button>
+            </div>
           </div>
 
           <div className="flex space-x-8">
@@ -297,7 +335,7 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
                     </h3>
                     <div className="flex items-end">
                       <span className="text-5xl font-bold text-indigo-600 dark:text-indigo-400">
-                        {latestAnalysis.score}
+                        {typeof latestAnalysis.score === 'number' ? latestAnalysis.score.toFixed(2) : latestAnalysis.score}
                       </span>
                       <span className="text-gray-500 dark:text-gray-400 mb-2 ml-1">
                         /100
@@ -422,6 +460,29 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
           </div>
         )}
       </div>
+
+      {/* Edit Modal */}
+      <CVEditModal
+        isOpen={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        cv={{
+          id: cv.id,
+          title: cv.title,
+          summary: cv.summary,
+          isPrimary: cv.isPrimary,
+          isPublic: cv.isPublic,
+        }}
+        onSave={() => router.refresh()}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <DeleteConfirmDialog
+        isOpen={showDeleteDialog}
+        onClose={() => setShowDeleteDialog(false)}
+        cvId={cv.id}
+        cvTitle={cv.title || cv.fileName}
+        onDeleted={() => router.push("/dashboard")}
+      />
     </div>
   );
 }

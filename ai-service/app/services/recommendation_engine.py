@@ -6,12 +6,19 @@ from app.prompts.recommendation_prompts import (
     CAREER_PATH_PROMPT
 )
 from app.schemas.cv_schemas import Skills, ProfessionalInfo, ATSBreakdown
-from app.db.models import RecommendationType
 from typing import List, Dict, Any
 import json
 import logging
 
 logger = logging.getLogger(__name__)
+
+# Recommendation type constants (matching AnalysisType values)
+class RecommendationType:
+    SKILL_GAP = "skill_gap"
+    LEARNING_PATH = "learning_path"
+    CAREER_PATH = "career_path"
+    CV_IMPROVEMENT = "cv_improvement"
+    INDUSTRY_INSIGHT = "industry_insight"
 
 class RecommendationEngine:
     """Personalized recommendation system for career development"""

@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAIService } from "@/lib/ai/instance";
-import { AITaskType } from "@/lib/ai/types/ai-types";
-import { ExtractedSkills, SkillProficiency } from "@/lib/ai/types/cv-types";
+import { aiServiceClient, AIServiceError } from "@/lib/ai-service";
 import { skillsCacheService } from "@/lib/cache";
 
 // Helper to map proficiency string to database level
-function mapProficiencyToLevel(proficiency: SkillProficiency): string {
-  switch (proficiency.toLowerCase()) {
+function mapProficiencyToLevel(proficiency: string): string {
+  switch (proficiency?.toLowerCase()) {
     case "beginner":
       return "BEGINNER";
     case "intermediate":
@@ -21,6 +19,10 @@ function mapProficiencyToLevel(proficiency: SkillProficiency): string {
   }
 }
 
+/**
+ * POST endpoint to extract skills from CV using Python AI Service
+ * Uses the analysis endpoint which includes skills extraction
+ */
 export async function POST(request: NextRequest) {
   try {
     const { cvId, forceRefresh } = await request.json();
@@ -37,7 +39,7 @@ export async function POST(request: NextRequest) {
         console.log(`[Skills Extraction] Cache HIT - CV: ${cvId}`);
         return NextResponse.json({
           success: true,
-          processedCount: cached.data.skills.length,
+          processedCount: cached.data.skills?.length || 0,
           extractedSkills: cached.data.extractedSkills,
           skills: cached.data.skills,
           fromCache: true,
@@ -47,9 +49,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    console.log(`[Skills Extraction] Cache MISS - processing with AI`);
+    console.log(`[Skills Extraction] Cache MISS - calling Python AI Service`);
 
-    // Fetch CV
+    // Fetch CV to verify it exists
     const cv = await prisma.cV.findUnique({
       where: { id: cvId },
     });
@@ -58,126 +60,120 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "CV not found" }, { status: 404 });
     }
 
-    if (!cv.rawText && !cv.parsedData) {
-      return NextResponse.json(
-        { error: "CV has no text content to analyze" },
-        { status: 400 },
-      );
+    // Get analysis from Python AI Service (which includes skills)
+    let analysisResult;
+    try {
+      // Try to get existing analysis first
+      analysisResult = await aiServiceClient.getCVAnalysis(cvId);
+    } catch {
+      // If no analysis exists, trigger one
+      console.log(`[Skills Extraction] No existing analysis - triggering analysis`);
+      analysisResult = await aiServiceClient.analyzeCV(cvId);
     }
 
-    // Mark any existing skill assessments as not latest
-    await prisma.analysis.updateMany({
-      where: { cvId, type: "SKILL_ASSESSMENT" },
-      data: { isLatest: false },
-    });
+    // Extract skills from analysis result
+    const skills = analysisResult.skills || {
+      technical: [],
+      soft: [],
+      languages: [],
+      tools: [],
+    };
 
-    // Prepare input for AI
-    const cvContent = cv.rawText || JSON.stringify(cv.parsedData);
-
-    // Extract skills using AI
-    const aiService = getAIService();
-    const result = await aiService.executeTask({
-      id: crypto.randomUUID(),
-      type: "skills-extraction" as AITaskType,
-      complexity: "moderate",
-      input: { cvText: cvContent },
-      priority: "normal",
-      createdAt: new Date(),
-    });
-
-    if (!result.success) {
-      return NextResponse.json(
-        { error: result.error?.message || "Failed to extract skills" },
-        { status: 500 },
-      );
-    }
-
-    const extractedSkills = result.data as ExtractedSkills;
-    const skillsToProcess = [
-      ...extractedSkills.technical.programming,
-      ...extractedSkills.technical.frameworks,
-      ...extractedSkills.technical.databases,
-      ...extractedSkills.technical.cloud,
-      ...extractedSkills.technical.devops,
-      ...extractedSkills.technical.tools,
-      ...extractedSkills.technical.other,
+    // Flatten all skills for processing
+    const allSkills = [
+      ...skills.technical.map((s: string) => ({ name: s, category: "Technical" })),
+      ...skills.soft.map((s: string) => ({ name: s, category: "Soft Skills" })),
+      ...skills.languages.map((s: string) => ({ name: s, category: "Languages" })),
+      ...skills.tools.map((s: string) => ({ name: s, category: "Tools" })),
     ];
 
     let processedCount = 0;
 
-    // Process each skill
-    for (const skillItem of skillsToProcess) {
+    // Process each skill and save to database
+    for (const skillItem of allSkills) {
       const slug = skillItem.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
-      const skill = await prisma.skill.upsert({
-        where: { slug },
-        update: {},
-        create: {
-          name: skillItem.name,
-          slug,
-          category: "Technical",
-          description: skillItem.context,
-        },
-      });
+      try {
+        const skill = await prisma.skill.upsert({
+          where: { slug },
+          update: {},
+          create: {
+            name: skillItem.name,
+            slug,
+            category: skillItem.category,
+          },
+        });
 
-      await prisma.cVSkill.upsert({
-        where: {
-          cvId_skillId: {
+        await prisma.cVSkill.upsert({
+          where: {
+            cvId_skillId: {
+              cvId: cv.id,
+              skillId: skill.id,
+            },
+          },
+          update: {
+            level: "INTERMEDIATE",
+            mentions: { increment: 1 },
+          },
+          create: {
             cvId: cv.id,
             skillId: skill.id,
+            level: "INTERMEDIATE",
+            mentions: 1,
           },
-        },
-        update: {
-          level: mapProficiencyToLevel(skillItem.proficiency),
-          yearsOfExperience: skillItem.yearsOfExperience,
-          confidence: skillItem.confidence,
-          context: skillItem.context,
-          mentions: { increment: 1 },
-        },
-        create: {
-          cvId: cv.id,
-          skillId: skill.id,
-          level: mapProficiencyToLevel(skillItem.proficiency),
-          yearsOfExperience: skillItem.yearsOfExperience,
-          confidence: skillItem.confidence,
-          context: skillItem.context,
-          mentions: 1,
-        },
-      });
+        });
 
-      processedCount++;
+        processedCount++;
+      } catch (err) {
+        console.warn(`Failed to process skill ${skillItem.name}:`, err);
+      }
     }
 
-    // Store the analysis (for future cache hits)
-    await prisma.analysis.create({
-      data: {
+    // Store analysis reference for caching
+    await prisma.analysis.upsert({
+      where: {
+        id: `${cvId}-skills`,
+      },
+      update: {
+        summary: `Extracted ${processedCount} skills.`,
+        findings: JSON.stringify(skills),
+        isLatest: true,
+      },
+      create: {
+        id: `${cvId}-skills`,
         cvId: cv.id,
-        type: "SKILL_ASSESSMENT",
-        score: null,
-        summary: `Extracted ${processedCount} technical skills.`,
-        findings: JSON.stringify(extractedSkills),
-        recommendations: JSON.stringify(
-          extractedSkills.overallAssessment.skillGaps || [],
-        ),
-        confidence: 0.9,
+        type: "SKILLS",
+        summary: `Extracted ${processedCount} skills.`,
+        findings: JSON.stringify(skills),
         isLatest: true,
       },
     });
 
-    console.log(`[Skills Extraction] AI processing complete - ${processedCount} skills`);
+    console.log(`[Skills Extraction] Complete - ${processedCount} skills processed`);
 
     return NextResponse.json({
       success: true,
       processedCount,
-      extractedSkills,
+      extractedSkills: skills,
       fromCache: false,
-      message: "Skills extracted successfully with AI.",
+      source: "python-ai-service",
+      message: "Skills extracted successfully.",
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error("Skills Extraction Error:", error);
+
+    // Handle AI Service errors
+    if (error.detail && error.status) {
+      const aiError = error as AIServiceError;
+      return NextResponse.json(
+        { error: aiError.detail },
+        { status: aiError.status }
+      );
+    }
+
     return NextResponse.json(
       { error: "Internal server error" },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }
@@ -199,7 +195,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      skills: skills.map((cs) => ({
+      skills: skills.map((cs: any) => ({
         id: cs.skill.id,
         name: cs.skill.name,
         category: cs.skill.category,
@@ -214,7 +210,7 @@ export async function GET(request: NextRequest) {
     console.error("Skills Retrieval Error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }
