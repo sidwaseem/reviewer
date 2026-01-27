@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     # AI Configuration - LangChain/LLM
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_API_BASE: Optional[str] = None
+    GOOGLE_API_KEY: Optional[str] = None
     LLM_MODEL: str = "gpt-3.5-turbo"
     LLM_TEMPERATURE: float = 0.1
     LLM_MAX_TOKENS: int = 2000

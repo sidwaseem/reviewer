@@ -10,5 +10,9 @@ export const config = {
     matcher: [
         "/dashboard/:path*",
         "/cv/:path*",
+        "/jobs/saved",
+        "/jobs/alerts",
+        "/jobs/recommended",
+        "/profile/:path*",
     ],
 };

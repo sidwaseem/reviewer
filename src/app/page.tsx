@@ -37,17 +37,17 @@ export default function Home() {
               </Link>
             </div>
 
-            <div className="mt-12 text-sm text-gray-500 dark:text-gray-400 font-medium">
+            {/* <div className="mt-12 text-sm text-gray-500 dark:text-gray-400 font-medium">
               Trusted by over 1 million jobseekers from top companies
             </div>
+
             <div className="mt-6 flex flex-wrap justify-center gap-8 opacity-60 grayscale">
-              {/* Placeholders for company logos */}
               <div className="h-8 w-24 bg-gray-300 dark:bg-gray-700 rounded animate-pulse"></div>
               <div className="h-8 w-24 bg-gray-300 dark:bg-gray-700 rounded animate-pulse"></div>
               <div className="h-8 w-24 bg-gray-300 dark:bg-gray-700 rounded animate-pulse"></div>
               <div className="h-8 w-24 bg-gray-300 dark:bg-gray-700 rounded animate-pulse"></div>
               <div className="h-8 w-24 bg-gray-300 dark:bg-gray-700 rounded animate-pulse"></div>
-            </div>
+            </div> */}
           </div>
         </section>
 

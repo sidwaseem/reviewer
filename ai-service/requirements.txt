@@ -9,6 +9,7 @@ python-multipart>=0.0.9
 # LangChain & AI
 langchain>=0.2.0,<0.3.0
 langchain-openai>=0.1.0,<0.2.0
+langchain-google-genai>=0.0.3
 langchain-community>=0.2.0,<0.3.0
 openai>=1.40.0,<2.0.0
 tiktoken>=0.7.0
