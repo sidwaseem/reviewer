@@ -190,3 +190,5 @@ npm start
 | `npx prisma studio`    | Open database GUI         |
 | `npm run lint`         | Run code linter           |
 | `uvicorn app.main:app` | Start AI Service (Python) |
+
+| `npx prisma migrate dev --name init 2>&1` | Modify tables and seeds database |
