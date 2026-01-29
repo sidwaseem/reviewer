@@ -9,18 +9,27 @@ export function getAIService(): AIService {
       providers: {
         openai: {
           apiKey: process.env.OPENAI_API_KEY || "",
-          defaultModel: process.env.OPENAI_MODEL || "gpt-4-turbo-preview",
+          defaultModel: process.env.OPENAI_MODEL || "gemini-3-flash-preview",
+        },
+        google: {
+          apiKey:
+            process.env.GOOGLE_API_KEY ||
+            (process.env.OPENAI_API_KEY?.startsWith("AIza")
+              ? process.env.OPENAI_API_KEY
+              : ""),
+          defaultModel: "gemini-2.0-flash",
         },
         local: {
           enabled: process.env.LOCAL_LLM_ENABLED === "true",
-          endpoint: process.env.LOCAL_LLM_ENDPOINT || "http://localhost:1234/v1",
-          defaultModel: process.env.LOCAL_LLM_MODEL || "mistralai/devstral-small-2-2512",
+          endpoint:
+            process.env.LOCAL_LLM_ENDPOINT || "http://localhost:1234/v1",
+          defaultModel: process.env.LOCAL_LLM_MODEL || "gemini-3-flash-preview",
           timeout: 60000,
         },
       },
-      defaultProvider: (process.env.LOCAL_LLM_ENABLED === "true") ? "local" : "openai",
+      defaultProvider: "google",
       fallbackEnabled: true,
-      fallbackOrder: ["openai"],
+      fallbackOrder: ["openai", "google"],
       caching: {
         enabled: true,
         ttl: 3600,

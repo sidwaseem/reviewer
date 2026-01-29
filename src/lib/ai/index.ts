@@ -11,19 +11,19 @@
  */
 
 // Types
-export * from './types';
+export * from "./types";
 
 // Prompts
-export * from './prompts';
+export * from "./prompts";
 
 // Utils
-export * from './utils';
+export * from "./utils";
 
 // Services
-export * from './services/ai-provider.interface';
-export * from './services/openai-provider';
-export * from './services/provider-factory';
-export * from './services/ai-service';
+export * from "./services/ai-provider.interface";
+export * from "./services/openai-provider";
+export * from "./services/provider-factory";
+export * from "./services/ai-service";
 
 // Re-export commonly used items at top level
 export {
@@ -39,8 +39,8 @@ export {
   type CVAnalysis,
   type JobMatch,
   type GeneratedJobDescription,
-  AVAILABLE_MODELS
-} from './types';
+  AVAILABLE_MODELS,
+} from "./types";
 
 export {
   // Prompt builders
@@ -60,8 +60,8 @@ export {
   // Utilities
   getPromptTemplate,
   listPromptIds,
-  PROMPT_METADATA
-} from './prompts';
+  PROMPT_METADATA,
+} from "./prompts";
 
 export {
   // Response parsing
@@ -80,13 +80,13 @@ export {
 
   // Retry logic
   withRetry,
-  CircuitBreaker
-} from './utils';
+  CircuitBreaker,
+} from "./utils";
 
 /**
  * Module version
  */
-export const AI_MODULE_VERSION = '1.0.0';
+export const AI_MODULE_VERSION = "1.0.0";
 
 /**
  * Feature availability flags
@@ -98,27 +98,27 @@ export const AI_FEATURES = {
   JOB_MATCHING: true,
   JOB_DESCRIPTION_GENERATOR: true,
   LOCAL_LLM_SUPPORT: true,
-  MULTI_PROVIDER_FALLBACK: true
+  MULTI_PROVIDER_FALLBACK: true,
 } as const;
 
 /**
  * Recommended model for each feature
  */
 export const RECOMMENDED_MODELS = {
-  'cv-parsing': 'gpt-4-turbo',
-  'skills-extraction': 'claude-3-5-sonnet',
-  'cv-analysis': 'gpt-4-turbo',
-  'job-matching': 'claude-3-5-sonnet',
-  'job-description': 'gpt-4-turbo'
+  "cv-parsing": "gemini-3-flash-preview",
+  "skills-extraction": "gemini-3-flash-preview",
+  "cv-analysis": "gemini-3-flash-preview",
+  "job-matching": "gemini-3-flash-preview",
+  "job-description": "gemini-3-flash-preview",
 } as const;
 
 /**
  * Cost-effective model alternatives
  */
 export const COST_EFFECTIVE_MODELS = {
-  'cv-parsing': 'gpt-3.5-turbo',
-  'skills-extraction': 'claude-3-haiku',
-  'cv-analysis': 'claude-3-5-sonnet',
-  'job-matching': 'claude-3-haiku',
-  'job-description': 'gpt-3.5-turbo'
+  "cv-parsing": "gemini-3-flash-preview",
+  "skills-extraction": "gemini-3-flash-preview",
+  "cv-analysis": "gemini-3-flash-preview",
+  "job-matching": "gemini-3-flash-preview",
+  "job-description": "gemini-3-flash-preview",
 } as const;

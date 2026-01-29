@@ -52,7 +52,7 @@ NEXTAUTH_URL="http://localhost:3000"
 
 # AI Configuration
 OPENAI_API_KEY="your-openai-api-key"
-OPENAI_MODEL="gpt-4-turbo-preview"
+OPENAI_MODEL="gemini-3-flash-preview"
 
 # Local LLM Configuration (Optional)
 LOCAL_LLM_ENABLED=false
@@ -109,6 +109,10 @@ npx prisma generate
 # Push schema to the database
 npx prisma db push
 
+# Add sample data in to the database
+npx prisma db seed
+
+# Backup
 sample data stored in database/sample-db.zip
 ```
 

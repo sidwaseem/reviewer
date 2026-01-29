@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { createErrorResponse } from '@/lib/utils/error';
+import { createNotification } from '@/lib/notifications';
 import { z } from 'zod';
 
 const createInterviewSchema = z.object({
@@ -116,7 +117,16 @@ export async function POST(req: NextRequest) {
       data: { status: 'INTERVIEW' }
     });
 
-    // TODO: Send notification to candidate
+    // Send notification to candidate
+    await createNotification({
+      userId: application.userId,
+      type: 'INTERVIEW_SCHEDULED',
+      title: 'Interview Scheduled',
+      message: `You have an interview scheduled for ${application.job.title} on ${new Date(data.scheduledAt).toLocaleString()}`,
+      relatedType: 'Interview',
+      relatedId: interview.id,
+      actionUrl: `/interviews/${interview.id}`
+    });
 
     return NextResponse.json(interview, { status: 201 });
   } catch (error) {

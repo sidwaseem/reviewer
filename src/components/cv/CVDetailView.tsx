@@ -122,10 +122,11 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
                 </span>
               )}
               <span
-                className={`ml-3 px-2.5 py-0.5 rounded-full text-xs font-medium ${latestAnalysis
-                  ? "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300"
-                  : "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300"
-                  }`}
+                className={`ml-3 px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                  latestAnalysis
+                    ? "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300"
+                    : "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300"
+                }`}
               >
                 {latestAnalysis ? "Analyzed" : "Pending Analysis"}
               </span>
@@ -151,61 +152,65 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
           <div className="flex space-x-8">
             <button
               onClick={() => setActiveTab("analysis")}
-              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === "analysis"
-                ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
-                }`}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
+                activeTab === "analysis"
+                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
+              }`}
             >
               <Cpu className="h-4 w-4 mr-2" />
               AI Analysis
             </button>
             <button
               onClick={() => setActiveTab("skills")}
-              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === "skills"
-                ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
-                }`}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
+                activeTab === "skills"
+                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
+              }`}
             >
               <Code className="h-4 w-4 mr-2" />
               Skills
             </button>
             <button
               onClick={() => setActiveTab("matches")}
-              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === "matches"
-                ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
-                }`}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
+                activeTab === "matches"
+                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
+              }`}
             >
               <Briefcase className="h-4 w-4 mr-2" />
               Matches
             </button>
-            <button
+            {/* <button
               onClick={() => setActiveTab("parsed")}
-              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === "parsed"
-                ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
-                }`}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
+                activeTab === "parsed"
+                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
+              }`}
             >
               <FileText className="h-4 w-4 mr-2" />
               Parsed Data
-            </button>
+            </button> 
             <button
               onClick={() => setActiveTab("raw")}
-              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === "raw"
-                ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
-                }`}
+              className={`pb-4 px-1 border-b-2 font-medium text-sm flex items-center ${
+                activeTab === "raw"
+                  ? "border-indigo-500 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600"
+              }`}
             >
               <AlignLeft className="h-4 w-4 mr-2" />
               Raw Text
-            </button>
+            </button>*/}
           </div>
         </div>
       </div>
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-
         {error && (
           <div className="rounded-md bg-red-50 dark:bg-red-900/50 p-4 mb-6">
             <div className="flex">
@@ -335,7 +340,9 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
                     </h3>
                     <div className="flex items-end">
                       <span className="text-5xl font-bold text-indigo-600 dark:text-indigo-400">
-                        {typeof latestAnalysis.score === 'number' ? latestAnalysis.score.toFixed(2) : latestAnalysis.score}
+                        {typeof latestAnalysis.score === "number"
+                          ? latestAnalysis.score.toFixed(2)
+                          : latestAnalysis.score}
                       </span>
                       <span className="text-gray-500 dark:text-gray-400 mb-2 ml-1">
                         /100
@@ -353,7 +360,7 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
                           Model
                         </dt>
                         <dd className="font-medium text-gray-900 dark:text-white">
-                          GPT-4
+                          -
                         </dd>
                       </div>
                       <div className="flex justify-between">

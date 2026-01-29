@@ -29,6 +29,10 @@ export class AIService {
 
     this.factory = new ProviderFactory(this.rateLimiter, this.costTracker, {
       openaiApiKey: config.providers.openai?.apiKey || "",
+      google: config.providers.google ? {
+        apiKey: config.providers.google.apiKey,
+        defaultModel: config.providers.google.defaultModel,
+      } : undefined,
       local: config.providers.local ? {
         enabled: config.providers.local.enabled,
         endpoint: config.providers.local.endpoint,

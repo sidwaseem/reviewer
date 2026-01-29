@@ -53,14 +53,24 @@ export async function PUT(
 
     // Restrict what candidates can update
     if (isCandidate) {
-      const allowedUpdates = ['candidateNotes', 'status']; // Maybe allow status only for confirming?
+      const allowedUpdates = ['candidateNotes', 'status'];
+      const allowedStatusUpdates = ['CONFIRMED', 'CANCELLED']; // Candidates can only confirm or cancel
       const keys = Object.keys(data);
       const hasUnauthorizedUpdates = keys.some(key => !allowedUpdates.includes(key));
-      
+
       if (hasUnauthorizedUpdates) {
-         // If candidate tries to change schedule, ideally trigger a reschedule request flow
-         // For now, allow basic note taking or status update (e.g. CONFIRMED)
-         // But prevent changing time directly
+        return createErrorResponse(
+          'Candidates can only update notes and status (CONFIRMED/CANCELLED)',
+          403
+        );
+      }
+
+      // Validate status updates for candidates
+      if (data.status && !allowedStatusUpdates.includes(data.status)) {
+        return createErrorResponse(
+          'Candidates can only set status to CONFIRMED or CANCELLED',
+          403
+        );
       }
     }
 

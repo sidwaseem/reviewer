@@ -1,12 +1,15 @@
 import { prisma } from "@/lib/prisma";
 
-export type NotificationType = 
+export type NotificationType =
   | "NEW_MATCH"
   | "CV_ANALYZED"
   | "JOB_APPLICATION"
   | "APPLICATION_STATUS_UPDATE"
   | "CV_ANALYSIS"
-  | "APPLICATION_CONFIRMATION";
+  | "APPLICATION_CONFIRMATION"
+  | "INTERVIEW_SCHEDULED"
+  | "INTERVIEW_UPDATED"
+  | "INTERVIEW_CANCELLED";
 
 interface CreateNotificationParams {
   userId: string;

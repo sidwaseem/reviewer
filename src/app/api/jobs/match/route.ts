@@ -83,7 +83,11 @@ export async function POST(req: NextRequest) {
     // Handle fetch/network errors
     if (error.cause?.code === "ECONNREFUSED") {
       return NextResponse.json(
-        { error: "AI service is not available. Please try again later." },
+        {
+          error: "AI service is not available",
+          message: "The job matching service is temporarily unavailable. Please try again in a few moments.",
+          suggestion: "You can view cached matches in the meantime by refreshing the page.",
+        },
         { status: 503 }
       );
     }
@@ -91,13 +95,21 @@ export async function POST(req: NextRequest) {
     // Handle timeout errors
     if (error.name === "AbortError" || error.message?.includes("timeout")) {
       return NextResponse.json(
-        { error: "Request timed out. Please try again." },
+        {
+          error: "Request timed out",
+          message: "Job matching is taking longer than expected. This usually happens with complex CVs or many jobs.",
+          suggestion: "Try reducing the number of jobs to match against or contact support if the issue persists.",
+        },
         { status: 408 }
       );
     }
 
     return NextResponse.json(
-      { error: error.message || "Internal Server Error" },
+      {
+        error: error.message || "Internal Server Error",
+        message: "An unexpected error occurred during job matching.",
+        suggestion: "Please try again. If the problem persists, contact support with the error details.",
+      },
       { status: 500 }
     );
   }

@@ -646,6 +646,9 @@ model Application {
   // Notes
   notes           String?       // Internal employer notes
 
+  // Relations
+  interviews      Interview[]   // Associated interview schedules
+
   // Timestamps
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -657,6 +660,50 @@ model Application {
   @@index([createdAt])
 
   @@map("applications")
+}
+
+// =============================================================================
+// INTERVIEW MODEL - Interview schedules for applications
+// =============================================================================
+
+/// Interview represents a scheduled interview between an employer and a candidate.
+/// Links to an Application and tracks scheduling, status, and interview details.
+model Interview {
+  id              String        @id @default(cuid())
+
+  // Relationship to application
+  applicationId   String
+  application     Application   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  // Scheduling details
+  scheduledAt     DateTime      // Interview date and time
+  duration        Int           // Duration in minutes
+  type            String        // VIDEO, PHONE, IN_PERSON
+
+  // Location details
+  location        String?       // Physical location for in-person interviews
+  meetingUrl      String?       // Video meeting URL (Zoom, Meet, Teams, etc.)
+
+  // Participants
+  interviewers    String?       // Comma-separated list or JSON of interviewer names/IDs
+
+  // Notes
+  employerNotes   String?       @db.Text  // Employer's internal notes
+  candidateNotes  String?       @db.Text  // Candidate's notes
+
+  // Status tracking
+  status          String        @default("SCHEDULED") // SCHEDULED, CONFIRMED, RESCHEDULED, COMPLETED, CANCELLED
+
+  // Timestamps
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([applicationId])
+  @@index([scheduledAt])
+  @@index([status])
+  @@index([scheduledAt, status])
+
+  @@map("interviews")
 }
 
 // =============================================================================

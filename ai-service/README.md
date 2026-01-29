@@ -5,22 +5,26 @@ A comprehensive microservice for intelligent CV analysis, ATS scoring, job match
 ## Features
 
 ### 🔍 CV Analysis
+
 - **Document Processing**: Upload and parse PDF/DOCX CVs
 - **Information Extraction**: Extract personal info, skills, work experience, education using LangChain
 - **Professional Summary**: AI-generated professional summaries
 
 ### 📊 ATS Scoring
+
 - **Multi-dimensional Scoring**: Keyword density, format, completeness, experience, skills
 - **Actionable Feedback**: Specific suggestions to improve ATS compatibility
 - **Score Breakdown**: Detailed breakdown of scoring components
 
 ### 🎯 Job Matching
+
 - **Semantic Search**: FAISS-powered vector similarity matching
 - **Skills Alignment**: Calculate skill overlap between CV and job requirements
 - **Experience Matching**: Evaluate experience level compatibility
 - **AI Explanations**: LLM-generated match reasons
 
 ### 💡 Career Recommendations
+
 - **Skill Gap Analysis**: Identify missing skills for target roles
 - **Learning Paths**: Personalized course and certification recommendations
 - **CV Improvements**: Specific suggestions to enhance CV quality
@@ -37,6 +41,7 @@ A comprehensive microservice for intelligent CV analysis, ATS scoring, job match
 ## Installation
 
 ### Prerequisites
+
 - Python 3.10+
 - PostgreSQL database
 - OpenAI API key
@@ -44,11 +49,13 @@ A comprehensive microservice for intelligent CV analysis, ATS scoring, job match
 ### Setup
 
 1. **Clone and navigate to the project**
+
 ```bash
 cd ai-service
 ```
 
 2. **Create virtual environment**
+
 ```bash
 python -m venv venv
 venv\Scripts\activate  # Windows
@@ -56,22 +63,32 @@ venv\Scripts\activate  # Windows
 ```
 
 3. **Install dependencies**
+
 ```bash
 pip install -r requirements.txt
 ```
 
+3. **update dependencies after installing new packages**
+
+```bash
+pip freeze > requirements.txt
+```
+
 4. **Configure environment**
+
 ```bash
 copy .env.example .env
 # Edit .env with your configuration
 ```
 
 Required environment variables:
+
 - `DATABASE_URL`: PostgreSQL connection string
 - `OPENAI_API_KEY`: Your OpenAI API key
-- `LLM_MODEL`: Model to use (gpt-3.5-turbo, gpt-4, etc.)
+- `LLM_MODEL`: Model to use (gemini-3-flash-preview, gpt-3.5-turbo, gpt-4, etc.)
 
 5. **Run the service**
+
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
@@ -81,12 +98,14 @@ The service will be available at `http://localhost:8000`
 ## API Documentation
 
 Once running, visit:
+
 - **Swagger UI**: http://localhost:8000/docs
 - **ReDoc**: http://localhost:8000/redoc
 
 ### Key Endpoints
 
 #### CV Management
+
 - `POST /api/cv/upload` - Upload CV file
 - `POST /api/cv/analyze/{cv_id}` - Analyze CV
 - `GET /api/cv/analysis/{cv_id}` - Get analysis results
@@ -94,6 +113,7 @@ Once running, visit:
 - `POST /api/cv/recommendations/{cv_id}` - Generate recommendations
 
 #### Job Management
+
 - `POST /api/jobs/create` - Create job posting
 - `GET /api/jobs/{job_id}` - Get job details
 - `GET /api/jobs/list` - List all jobs
@@ -103,12 +123,14 @@ Once running, visit:
 ## Usage Example
 
 ### 1. Upload a CV
+
 ```bash
 curl -X POST "http://localhost:8000/api/cv/upload" \
   -F "file=@resume.pdf"
 ```
 
 Response:
+
 ```json
 {
   "cv_id": 1,
@@ -120,11 +142,13 @@ Response:
 ```
 
 ### 2. Analyze the CV
+
 ```bash
 curl -X POST "http://localhost:8000/api/cv/analyze/1"
 ```
 
 Response includes:
+
 - Professional summary
 - Personal information
 - Skills (technical, soft, tools, languages)
@@ -133,21 +157,25 @@ Response includes:
 - Improvement suggestions
 
 ### 3. Find Matching Jobs
+
 ```bash
 curl -X POST "http://localhost:8000/api/cv/match/1?top_n=5"
 ```
 
 Returns top 5 matching jobs with:
+
 - Match score (0-1)
 - Score breakdown (semantic, skills, experience)
 - AI-generated match reasons
 
 ### 4. Get Career Recommendations
+
 ```bash
 curl -X POST "http://localhost:8000/api/cv/recommendations/1"
 ```
 
 Returns personalized recommendations for:
+
 - CV improvements
 - Skill gaps to address
 - Learning paths
@@ -156,6 +184,7 @@ Returns personalized recommendations for:
 ## Database Schema
 
 ### Tables
+
 - **cvs**: Uploaded CV files and metadata
 - **cv_analyses**: Parsed CV data and analysis results
 - **jobs**: Job postings with embeddings
@@ -167,7 +196,9 @@ Database tables are automatically created on startup.
 ## Configuration
 
 ### ATS Scoring Weights
+
 Customize in `.env`:
+
 ```
 ATS_KEYWORD_WEIGHT=0.25
 ATS_FORMAT_WEIGHT=0.15
@@ -177,13 +208,15 @@ ATS_SKILLS_WEIGHT=0.15
 ```
 
 ### LLM Settings
+
 ```
-LLM_MODEL=gpt-3.5-turbo
+LLM_MODEL=gemini-3-flash-preview
 LLM_TEMPERATURE=0.1
 LLM_MAX_TOKENS=2000
 ```
 
 ### Job Matching
+
 ```
 JOB_MATCH_TOP_N=10
 JOB_MATCH_MIN_SCORE=0.5
@@ -214,7 +247,7 @@ JOB_MATCH_MIN_SCORE=0.5
         │                │
 ┌───────▼────────────────▼────────┐
 │      LangChain + LLM            │
-│  (OpenAI GPT-3.5/4)             │
+│  (gemini-3-flash-preview)       │
 └─────────────────────────────────┘
         │
 ┌───────▼────────────────────────┐
@@ -225,6 +258,7 @@ JOB_MATCH_MIN_SCORE=0.5
 ## Development
 
 ### Project Structure
+
 ```
 ai-service/
 ├── app/

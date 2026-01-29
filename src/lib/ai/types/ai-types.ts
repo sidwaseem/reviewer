@@ -5,7 +5,7 @@
 /**
  * Supported AI providers
  */
-export type AIProvider = 'openai' | 'anthropic' | 'local';
+export type AIProvider = "openai" | "anthropic" | "local" | "google";
 
 /**
  * AI model identifiers
@@ -21,79 +21,132 @@ export interface AIModel {
 }
 
 export type ModelCapability =
-  | 'text-generation'
-  | 'structured-output'
-  | 'function-calling'
-  | 'vision'
-  | 'code-generation';
+  | "text-generation"
+  | "structured-output"
+  | "function-calling"
+  | "vision"
+  | "code-generation";
 
 /**
  * Available models configuration
  */
 export const AVAILABLE_MODELS: Record<string, AIModel> = {
-  'default': {
-    provider: 'local',
-    modelId: 'mistralai/devstral-small-2-2512',
-    displayName: 'mistralai/devstral-small-2-2512',
-    contextWindow: 131072,
+  default: {
+    provider: "google",
+    modelId: "gemini-2.0-flash",
+    displayName: "Gemini 2.0 Flash",
+    contextWindow: 1048576,
     costPer1kInput: 0,
     costPer1kOutput: 0,
-    capabilities: ['text-generation', 'structured-output', 'function-calling', 'vision', 'code-generation']
+    capabilities: [
+      "text-generation",
+      "structured-output",
+      "function-calling",
+      "vision",
+      "code-generation",
+    ],
   },
-  'gpt-4-turbo': {
-    provider: 'openai',
-    modelId: 'gpt-4-turbo-preview',
-    displayName: 'GPT-4 Turbo',
+  "gemini-2.0-flash": {
+    provider: "google",
+    modelId: "gemini-2.0-flash",
+    displayName: "Gemini 2.0 Flash",
+    contextWindow: 1048576,
+    costPer1kInput: 0,
+    costPer1kOutput: 0,
+    capabilities: [
+      "text-generation",
+      "structured-output",
+      "function-calling",
+      "vision",
+      "code-generation",
+    ],
+  },
+  "gemini-1.5-pro": {
+    provider: "google",
+    modelId: "gemini-1.5-pro",
+    displayName: "Gemini 1.5 Pro",
+    contextWindow: 2097152,
+    costPer1kInput: 0,
+    costPer1kOutput: 0,
+    capabilities: [
+      "text-generation",
+      "structured-output",
+      "function-calling",
+      "vision",
+      "code-generation",
+    ],
+  },
+  "gpt-4-turbo": {
+    provider: "openai",
+    modelId: "gpt-4-turbo-preview",
+    displayName: "GPT-4 Turbo",
     contextWindow: 128000,
     costPer1kInput: 0.01,
     costPer1kOutput: 0.03,
-    capabilities: ['text-generation', 'structured-output', 'function-calling', 'vision', 'code-generation']
+    capabilities: [
+      "text-generation",
+      "structured-output",
+      "function-calling",
+      "vision",
+      "code-generation",
+    ],
   },
-  'gpt-4o': {
-    provider: 'openai',
-    modelId: 'gpt-4o',
-    displayName: 'GPT-4o',
+  "gpt-4o": {
+    provider: "openai",
+    modelId: "gpt-4o",
+    displayName: "GPT-4o",
     contextWindow: 128000,
     costPer1kInput: 0.005,
     costPer1kOutput: 0.015,
-    capabilities: ['text-generation', 'structured-output', 'function-calling', 'vision', 'code-generation']
+    capabilities: [
+      "text-generation",
+      "structured-output",
+      "function-calling",
+      "vision",
+      "code-generation",
+    ],
   },
-  'gpt-3.5-turbo': {
-    provider: 'openai',
-    modelId: 'gpt-3.5-turbo',
-    displayName: 'GPT-3.5 Turbo',
+  "gpt-3.5-turbo": {
+    provider: "openai",
+    modelId: "gpt-3.5-turbo",
+    displayName: "GPT-3.5 Turbo",
     contextWindow: 16385,
     costPer1kInput: 0.0005,
     costPer1kOutput: 0.0015,
-    capabilities: ['text-generation', 'structured-output', 'function-calling']
+    capabilities: ["text-generation", "structured-output", "function-calling"],
   },
-  'claude-3-5-sonnet': {
-    provider: 'anthropic',
-    modelId: 'claude-3-5-sonnet-20241022',
-    displayName: 'Claude 3.5 Sonnet',
+  "claude-3-5-sonnet": {
+    provider: "anthropic",
+    modelId: "claude-3-5-sonnet-20241022",
+    displayName: "Claude 3.5 Sonnet",
     contextWindow: 200000,
     costPer1kInput: 0.003,
     costPer1kOutput: 0.015,
-    capabilities: ['text-generation', 'structured-output', 'vision', 'code-generation']
+    capabilities: [
+      "text-generation",
+      "structured-output",
+      "vision",
+      "code-generation",
+    ],
   },
-  'claude-3-haiku': {
-    provider: 'anthropic',
-    modelId: 'claude-3-haiku-20240307',
-    displayName: 'Claude 3 Haiku',
+  "claude-3-haiku": {
+    provider: "anthropic",
+    modelId: "claude-3-haiku-20240307",
+    displayName: "Claude 3 Haiku",
     contextWindow: 200000,
     costPer1kInput: 0.00025,
     costPer1kOutput: 0.00125,
-    capabilities: ['text-generation', 'structured-output']
+    capabilities: ["text-generation", "structured-output"],
   },
-  'llama3-8b': {
-    provider: 'local',
-    modelId: 'llama3:8b',
-    displayName: 'Llama 3 8B (Local)',
+  "llama3-8b": {
+    provider: "local",
+    modelId: "llama3:8b",
+    displayName: "Llama 3 8B (Local)",
     contextWindow: 8192,
     costPer1kInput: 0,
     costPer1kOutput: 0,
-    capabilities: ['text-generation']
-  }
+    capabilities: ["text-generation"],
+  },
 };
 
 /**
@@ -187,17 +240,17 @@ export interface AIError {
 }
 
 export enum AIErrorType {
-  RATE_LIMIT = 'RATE_LIMIT',
-  QUOTA_EXCEEDED = 'QUOTA_EXCEEDED',
-  INVALID_RESPONSE = 'INVALID_RESPONSE',
-  NETWORK_ERROR = 'NETWORK_ERROR',
-  TIMEOUT = 'TIMEOUT',
-  CONTENT_FILTER = 'CONTENT_FILTER',
-  MODEL_UNAVAILABLE = 'MODEL_UNAVAILABLE',
-  PARSING_ERROR = 'PARSING_ERROR',
-  VALIDATION_ERROR = 'VALIDATION_ERROR',
-  AUTHENTICATION_ERROR = 'AUTHENTICATION_ERROR',
-  UNKNOWN = 'UNKNOWN'
+  RATE_LIMIT = "RATE_LIMIT",
+  QUOTA_EXCEEDED = "QUOTA_EXCEEDED",
+  INVALID_RESPONSE = "INVALID_RESPONSE",
+  NETWORK_ERROR = "NETWORK_ERROR",
+  TIMEOUT = "TIMEOUT",
+  CONTENT_FILTER = "CONTENT_FILTER",
+  MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE",
+  PARSING_ERROR = "PARSING_ERROR",
+  VALIDATION_ERROR = "VALIDATION_ERROR",
+  AUTHENTICATION_ERROR = "AUTHENTICATION_ERROR",
+  UNKNOWN = "UNKNOWN",
 }
 
 /**
@@ -273,6 +326,7 @@ export interface AIServiceConfig {
   providers: {
     openai?: OpenAIConfig;
     anthropic?: AnthropicConfig;
+    google?: GoogleConfig;
     local?: LocalLLMConfig;
   };
   defaultProvider: AIProvider;
@@ -297,6 +351,11 @@ export interface AnthropicConfig {
   baseURL?: string;
 }
 
+export interface GoogleConfig {
+  apiKey: string;
+  defaultModel: string;
+}
+
 export interface LocalLLMConfig {
   enabled: boolean;
   endpoint: string;
@@ -308,7 +367,7 @@ export interface CacheConfig {
   enabled: boolean;
   ttl: number;
   maxSize: number;
-  storage: 'memory' | 'redis';
+  storage: "memory" | "redis";
 }
 
 export interface RateLimitConfig {
@@ -341,16 +400,16 @@ export interface RetryConfig {
  * Task types for AI operations
  */
 export type AITaskType =
-  | 'cv-parsing'
-  | 'skills-extraction'
-  | 'cv-analysis'
-  | 'job-matching'
-  | 'job-description';
+  | "cv-parsing"
+  | "skills-extraction"
+  | "cv-analysis"
+  | "job-matching"
+  | "job-description";
 
 /**
  * Task complexity levels
  */
-export type TaskComplexity = 'simple' | 'moderate' | 'complex';
+export type TaskComplexity = "simple" | "moderate" | "complex";
 
 /**
  * AI Task definition
@@ -361,7 +420,7 @@ export interface AITask {
   complexity: TaskComplexity;
   input: Record<string, unknown>;
   options?: AIRequestOptions;
-  priority?: 'low' | 'normal' | 'high';
+  priority?: "low" | "normal" | "high";
   timeout?: number;
   createdAt: Date;
 }
