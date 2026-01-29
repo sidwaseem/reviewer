@@ -92,6 +92,19 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Verify user exists before creating CV
+    const userExists = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+
+    if (!userExists) {
+      return NextResponse.json(
+        { error: "User session invalid. Please log out and log back in." },
+        { status: 401 }
+      );
+    }
+
     // Save to Database first (with status UPLOADED)
     const cv = await prisma.cV.create({
       data: {
@@ -104,7 +117,7 @@ export async function POST(request: NextRequest) {
         rawText: text,
         status: "UPLOADED",
         title: file.name.replace(/\.[^/.]+$/, ""), // Remove extension
-      } as any,
+      },
     });
 
     console.log(`[CV Upload] Saved to database - CV ID: ${cv.id}`);

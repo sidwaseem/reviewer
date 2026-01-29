@@ -118,7 +118,14 @@ class LangChainService:
                 chain.ainvoke(input_data),
                 timeout=timeout
             )
-            return result.content if hasattr(result, 'content') else str(result)
+            
+            if hasattr(result, 'content'):
+                content = result.content
+                if isinstance(content, list):
+                    # Handle list content (e.g. from some Gemini responses or multimodal)
+                    return "".join([str(item) for item in content])
+                return str(content)
+            return str(result)
         except asyncio.TimeoutError:
             logger.error(f"LLM request timed out after {timeout}s")
             raise TimeoutError(

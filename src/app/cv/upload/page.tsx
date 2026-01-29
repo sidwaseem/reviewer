@@ -200,23 +200,26 @@ export default function CVUploadPage() {
                 </span>
               </div>
 
-              <div className="bg-gray-50 dark:bg-gray-700 rounded-md p-4">
-                <h3 className="text-md font-medium text-gray-900 dark:text-white mb-2">
-                  Detected Info:
-                </h3>
-                <p className="text-gray-700 dark:text-gray-300">
-                  <strong className="text-gray-900 dark:text-white">Name:</strong>{" "}
-                  {parseResult.parsed.personalInfo?.fullName || "N/A"}
-                </p>
-                <p className="text-gray-700 dark:text-gray-300">
-                  <strong className="text-gray-900 dark:text-white">Email:</strong>{" "}
-                  {parseResult.parsed.personalInfo?.email || "N/A"}
-                </p>
-                <p className="text-gray-700 dark:text-gray-300">
-                  <strong className="text-gray-900 dark:text-white">Skills:</strong>{" "}
-                  {parseResult.parsed.skills?.length || 0} found
-                </p>
-              </div>
+              {
+                parseResult?.parsed?.personalInfo ? (<div className="bg-gray-50 dark:bg-gray-700 rounded-md p-4">
+                  <h3 className="text-md font-medium text-gray-900 dark:text-white mb-2">
+                    Detected Info:
+                  </h3>
+                  <p className="text-gray-700 dark:text-gray-300">
+                    <strong className="text-gray-900 dark:text-white">Name:</strong>{" "}
+                    {parseResult.parsed.personalInfo?.fullName || "N/A"}
+                  </p>
+                  <p className="text-gray-700 dark:text-gray-300">
+                    <strong className="text-gray-900 dark:text-white">Email:</strong>{" "}
+                    {parseResult.parsed.personalInfo?.email || "N/A"}
+                  </p>
+                  <p className="text-gray-700 dark:text-gray-300">
+                    <strong className="text-gray-900 dark:text-white">Skills:</strong>{" "}
+                    {parseResult.parsed.skills?.length || 0} found
+                  </p>
+                </div>) : null
+              }
+
 
               <div className="flex space-x-4">
                 <button

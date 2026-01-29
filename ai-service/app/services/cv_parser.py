@@ -8,7 +8,8 @@ from app.prompts.cv_analysis_prompts import (
 from app.utils.document_processor import DocumentProcessor
 from app.schemas.cv_schemas import PersonalInfo, Skills, ProfessionalInfo
 import json
-import asyncio
+import re
+import ast
 from typing import Tuple, Optional
 import logging
 
@@ -29,13 +30,11 @@ class CVParser:
         # Clean the text first
         clean_text = self.doc_processor.clean_text(cv_text)
 
-        # Extract all information concurrently for better performance
-        summary, personal_info, professional_info, skills = await asyncio.gather(
-            self._extract_summary(clean_text),
-            self._extract_personal_info(clean_text),
-            self._extract_professional_info(clean_text),
-            self._extract_skills(clean_text)
-        )
+        # Extract all information sequentially to avoid rate limiting (429/503 errors)
+        summary = await self._extract_summary(clean_text)
+        personal_info = await self._extract_personal_info(clean_text)
+        professional_info = await self._extract_professional_info(clean_text)
+        skills = await self._extract_skills(clean_text)
 
         return summary, personal_info, professional_info, skills
     
@@ -88,20 +87,88 @@ class CVParser:
             logger.error(f"Error extracting professional info: {str(e)}")
             return ProfessionalInfo()
     
-    def _parse_json_response(self, response: str) -> Optional[dict]:
-        """Parse JSON from LLM response, handling markdown code blocks"""
-        try:
-            # Remove markdown code blocks if present
-            response = response.strip()
-            if response.startswith("```"):
-                # Extract content between code blocks
-                lines = response.split("\n")
-                response = "\n".join(lines[1:-1]) if len(lines) > 2 else response
-                response = response.replace("```json", "").replace("```", "")
+    def _convert_single_to_double_quotes(self, text: str) -> str:
+        """Convert Python-style single quotes to JSON double quotes"""
+        # Handle common patterns where LLMs return Python dicts instead of JSON
+        result = []
+        in_string = False
+        string_char = None
+        i = 0
 
-            return json.loads(response.strip())
-        except json.JSONDecodeError as e:
-            logger.error(f"JSON parse error: {str(e)}")
+        while i < len(text):
+            char = text[i]
+
+            # Track string state
+            if char in ('"', "'") and (i == 0 or text[i-1] != '\\'):
+                if not in_string:
+                    in_string = True
+                    string_char = char
+                    # Convert opening single quote to double quote
+                    result.append('"')
+                    i += 1
+                    continue
+                elif char == string_char:
+                    in_string = False
+                    string_char = None
+                    # Convert closing single quote to double quote
+                    result.append('"')
+                    i += 1
+                    continue
+
+            # Handle escaped quotes inside strings
+            if in_string and char == '\\' and i + 1 < len(text):
+                next_char = text[i + 1]
+                if next_char == "'":
+                    # Convert \' to just ' (no escape needed in double-quoted string)
+                    result.append("'")
+                    i += 2
+                    continue
+                elif next_char == '"':
+                    # Keep escaped double quote
+                    result.append('\\"')
+                    i += 2
+                    continue
+
+            result.append(char)
+            i += 1
+
+        return ''.join(result)
+
+    def _parse_json_response(self, response: str) -> Optional[dict]:
+        """Parse JSON from LLM response, handling markdown code blocks and common formatting issues"""
+        try:
+            # 1. Clean up markdown code blocks
+            response = response.strip()
+            if "```" in response:
+                # Use regex to extract content inside ```json ... ``` or just ``` ... ```
+                # Pattern: ```(optional language)\n(content)\n```
+                code_block_match = re.search(r'```(?:\w+)?\s*(.*?)\s*```', response, re.DOTALL)
+                if code_block_match:
+                    response = code_block_match.group(1)
+
+            # 2. Extract JSON object if there's surrounding text
+            # Look for the outermost {}
+            json_match = re.search(r'\{.*\}', response, re.DOTALL)
+            if json_match:
+                response = json_match.group(0)
+
+            # 3. Try standard JSON parse
+            try:
+                return json.loads(response)
+            except json.JSONDecodeError:
+                # 4. Try converting single quotes to double quotes (common LLM issue)
+                converted = self._convert_single_to_double_quotes(response)
+                try:
+                    return json.loads(converted)
+                except json.JSONDecodeError:
+                    pass
+
+                # 5. Fallback: Try ast.literal_eval for Python-style dicts
+                logger.debug(f"JSON parse failed, trying literal_eval")
+                return ast.literal_eval(response)
+
+        except (json.JSONDecodeError, ValueError, SyntaxError) as e:
+            logger.error(f"Failed to parse LLM response as JSON: {str(e)}")
             logger.debug(f"Response was: {response}")
             return None
 
