@@ -74,6 +74,12 @@ model User {
   sessions        Session[]     // Active login sessions
   notifications   Notification[]
   applications    Application[] // User's applications
+  conversations   Conversation[] // AI chat conversations
+  preferences     UserPreferences? // Career preferences
+  mockInterviews  MockInterview[] // Mock interview sessions
+  sentOutreach    CandidateOutreach[] @relation("EmployerOutreach") // Outreach sent as employer
+  receivedOutreach CandidateOutreach[] @relation("CandidateOutreach") // Outreach received as candidate
+  candidateSearches CandidateSearch[] // Saved candidate searches
 
   // Indexes for common queries
   @@index([email])
@@ -511,6 +517,8 @@ model Job {
   skills          JobSkill[]      // Required skills
   matches         JobMatch[]      // Candidate matches
   applications    Application[]   // Formal applications
+  outreach        CandidateOutreach[] // Outreach messages for this job
+  candidateSearches CandidateSearch[] // Candidate searches for this job
 
   @@index([employerId])
   @@index([companyId])
@@ -863,4 +871,259 @@ model SystemConfig {
   @@index([category])
 
   @@map("system_configs")
+}
+
+// =============================================================================
+// CONVERSATION MODEL - Chat conversations with AI agents (Jack/Jill)
+// =============================================================================
+
+/// Conversation represents a chat session between a user and an AI agent
+model Conversation {
+  id              String              @id @default(cuid())
+
+  // Owner relationship
+  userId          String
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Agent configuration
+  agentType       String              @default("JACK") // JACK (job seeker), JILL (recruiter)
+
+  // Conversation metadata
+  title           String?             // Auto-generated or user-defined title
+  status          String              @default("ACTIVE") // ACTIVE, COMPLETED, ARCHIVED
+
+  // Conversation context (learned preferences, current search criteria, etc.)
+  context         String?             // JSON context data
+
+  // Tracking
+  messageCount    Int                 @default(0)
+  lastMessageAt   DateTime?
+
+  // Timestamps
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  // Relations
+  messages        Message[]
+
+  @@index([userId])
+  @@index([userId, agentType])
+  @@index([status])
+  @@index([lastMessageAt])
+
+  @@map("conversations")
+}
+
+// =============================================================================
+// MESSAGE MODEL - Individual messages in a conversation
+// =============================================================================
+
+/// Message represents a single message in a conversation
+model Message {
+  id              String              @id @default(cuid())
+
+  // Parent conversation
+  conversationId  String
+  conversation    Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  // Message content
+  role            String              // USER, ASSISTANT, SYSTEM
+  content         String              @db.Text
+
+  // AI-generated metadata (intent, entities, suggestions)
+  metadata        String?             // JSON metadata
+
+  // Feedback
+  rating          Int?                // 1-5 rating from user
+  feedback        String?             // User feedback text
+
+  // Timestamp
+  createdAt       DateTime            @default(now())
+
+  @@index([conversationId])
+  @@index([conversationId, createdAt])
+  @@index([role])
+
+  @@map("messages")
+}
+
+// =============================================================================
+// USER PREFERENCES MODEL - Career preferences learned from conversations
+// =============================================================================
+
+/// UserPreferences stores career preferences learned through AI conversations
+model UserPreferences {
+  id                  String          @id @default(cuid())
+
+  // Owner (one preferences record per user)
+  userId              String          @unique
+  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Job search preferences
+  preferredRoles      String?         // JSON array of preferred job titles/roles
+  preferredLocations  String?         // JSON array of preferred locations
+  remotePreference    String          @default("ANY") // REMOTE, HYBRID, ONSITE, ANY
+  industries          String?         // JSON array of preferred industries
+  companySize         String?         // JSON array: STARTUP, SMALL, MEDIUM, LARGE, ENTERPRISE
+
+  // Salary expectations
+  salaryMin           Int?
+  salaryMax           Int?
+  salaryCurrency      String          @default("USD")
+
+  // Job search status
+  jobSearchStatus     String          @default("ACTIVE") // ACTIVE, PASSIVE, NOT_LOOKING
+
+  // Experience level preference
+  experienceLevel     String?         // ENTRY, MID, SENIOR, LEAD, EXECUTIVE
+
+  // Work preferences
+  employmentType      String?         // JSON array: FULL_TIME, PART_TIME, CONTRACT, FREELANCE
+
+  // Additional preferences
+  mustHaveSkills      String?         // JSON array of must-have skills
+  niceToHaveSkills    String?         // JSON array of nice-to-have skills
+  dealBreakers        String?         // JSON array of deal breakers
+
+  // Timestamps
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@map("user_preferences")
+}
+
+// =============================================================================
+// MOCK INTERVIEW MODEL - AI-powered mock interview sessions
+// =============================================================================
+
+/// MockInterview represents an AI-conducted mock interview session
+model MockInterview {
+  id              String              @id @default(cuid())
+
+  // Owner
+  userId          String
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Interview configuration
+  jobType         String              // Target job type/role
+  difficulty      String              @default("MEDIUM") // EASY, MEDIUM, HARD
+  focusAreas      String?             // JSON array of focus areas (technical, behavioral, etc.)
+  interviewType   String              @default("GENERAL") // GENERAL, TECHNICAL, BEHAVIORAL, CASE_STUDY
+
+  // Interview content
+  questions       String?             // JSON array of Q&A objects with feedback
+
+  // Scoring
+  overallScore    Float?              // Overall score 0-100
+  technicalScore  Float?              // Technical skills score
+  communicationScore Float?           // Communication score
+  problemSolvingScore Float?          // Problem-solving score
+
+  // Feedback
+  feedback        String?             @db.Text // Detailed feedback
+  strengths       String?             // JSON array of strengths
+  improvements    String?             // JSON array of areas for improvement
+
+  // Status
+  status          String              @default("STARTED") // STARTED, IN_PROGRESS, COMPLETED
+
+  // Duration tracking
+  startedAt       DateTime            @default(now())
+  completedAt     DateTime?
+
+  // Timestamps
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([jobType])
+
+  @@map("mock_interviews")
+}
+
+// =============================================================================
+// CANDIDATE OUTREACH MODEL - Recruiter outreach to candidates (Jill agent)
+// =============================================================================
+
+/// CandidateOutreach tracks recruiter messages sent to candidates
+model CandidateOutreach {
+  id              String              @id @default(cuid())
+
+  // Relationships
+  employerId      String
+  employer        User                @relation("EmployerOutreach", fields: [employerId], references: [id], onDelete: Cascade)
+  candidateId     String
+  candidate       User                @relation("CandidateOutreach", fields: [candidateId], references: [id], onDelete: Cascade)
+  jobId           String
+  job             Job                 @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  // Outreach content
+  subject         String?             // Email/message subject
+  message         String              @db.Text // Outreach message content
+  personalization String?             // JSON: specific personalization points used
+
+  // Status tracking
+  status          String              @default("DRAFT") // DRAFT, SENT, OPENED, RESPONDED, DECLINED
+
+  // Timestamps
+  sentAt          DateTime?
+  openedAt        DateTime?
+  respondedAt     DateTime?
+  response        String?             @db.Text // Candidate's response
+
+  // Analytics
+  generatedBy     String              @default("AI") // AI or MANUAL
+  templateId      String?             // If generated from template
+
+  // Timestamps
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([employerId])
+  @@index([candidateId])
+  @@index([jobId])
+  @@index([status])
+  @@index([employerId, status])
+
+  @@map("candidate_outreach")
+}
+
+// =============================================================================
+// CANDIDATE SEARCH MODEL - Saved candidate searches by recruiters
+// =============================================================================
+
+/// CandidateSearch stores recruiter search queries and results
+model CandidateSearch {
+  id              String              @id @default(cuid())
+
+  // Owner
+  employerId      String
+  employer        User                @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  // Optional job association
+  jobId           String?
+  job             Job?                @relation(fields: [jobId], references: [id])
+
+  // Search criteria
+  criteria        String              // JSON search criteria
+  name            String?             // Saved search name
+
+  // Results
+  resultCount     Int                 @default(0)
+  results         String?             // JSON array of candidate IDs and scores
+
+  // Status
+  isActive        Boolean             @default(true)
+  lastRunAt       DateTime?
+
+  // Timestamps
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([employerId])
+  @@index([jobId])
+  @@index([isActive])
+
+  @@map("candidate_searches")
 }

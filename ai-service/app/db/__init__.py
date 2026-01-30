@@ -1,5 +1,5 @@
 # Database package initialization
-from app.db.database import Base, engine, get_db, AsyncSessionLocal
+from app.db.database import Base, engine, get_db, AsyncSessionLocal, get_db_session
 from app.db.models import (
     # Enums
     CVStatus,
@@ -19,6 +19,13 @@ from app.db.models import (
     JobSkill,
     JobMatch,
     Analysis,
+    # Chat Models
+    Conversation,
+    Message,
+    UserPreferences,
+    MockInterview,
+    CandidateOutreach,
+    CandidateSearch,
 )
 
 __all__ = [
@@ -26,6 +33,7 @@ __all__ = [
     "Base",
     "engine",
     "get_db",
+    "get_db_session",
     "AsyncSessionLocal",
     # Enums
     "CVStatus",
@@ -45,4 +53,11 @@ __all__ = [
     "JobSkill",
     "JobMatch",
     "Analysis",
+    # Chat Models
+    "Conversation",
+    "Message",
+    "UserPreferences",
+    "MockInterview",
+    "CandidateOutreach",
+    "CandidateSearch",
 ]

@@ -2,6 +2,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sess
 from sqlalchemy.orm import declarative_base
 from app.core.config import settings
 from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
+from contextlib import asynccontextmanager
 
 # Fix for shared environment variable with Prisma
 database_url = settings.DATABASE_URL
@@ -57,6 +58,21 @@ Base = declarative_base()
 
 # Dependency to get database session
 async def get_db():
+    async with AsyncSessionLocal() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+        finally:
+            await session.close()
+
+
+# Context manager for getting database session
+@asynccontextmanager
+async def get_db_session():
+    """Async context manager for database sessions."""
     async with AsyncSessionLocal() as session:
         try:
             yield session

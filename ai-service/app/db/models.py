@@ -513,3 +513,202 @@ class Analysis(Base):
 
     # Relationships
     cv = relationship("CV", back_populates="analyses")
+
+
+# =============================================================================
+# CONVERSATION MODEL - Chat conversations with AI agents
+# =============================================================================
+
+class Conversation(Base):
+    """
+    Conversation model - maps to Prisma 'conversations' table.
+    Chat sessions between users and AI agents (Jack/Jill).
+    """
+    __tablename__ = "conversations"
+
+    id = Column(String(30), primary_key=True)  # CUID format
+    userId = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+
+    agentType = Column(String(20), default="JACK", nullable=False)  # JACK, JILL
+    title = Column(String(255), nullable=True)
+    status = Column(String(20), default="ACTIVE", nullable=False)  # ACTIVE, COMPLETED, ARCHIVED
+    context = Column(Text, nullable=True)  # JSON context data
+
+    messageCount = Column(Integer, default=0, nullable=False)
+    lastMessageAt = Column(DateTime, nullable=True)
+
+    createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updatedAt = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relationships
+    messages = relationship("Message", back_populates="conversation", cascade="all, delete-orphan")
+
+
+# =============================================================================
+# MESSAGE MODEL - Individual chat messages
+# =============================================================================
+
+class Message(Base):
+    """
+    Message model - maps to Prisma 'messages' table.
+    Individual messages in a conversation.
+    """
+    __tablename__ = "messages"
+
+    id = Column(String(30), primary_key=True)  # CUID format
+    conversationId = Column(String(30), ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False, index=True)
+
+    role = Column(String(20), nullable=False)  # USER, ASSISTANT, SYSTEM
+    content = Column(Text, nullable=False)
+    metadata = Column(Text, nullable=True)  # JSON metadata
+
+    rating = Column(Integer, nullable=True)  # 1-5 rating
+    feedback = Column(Text, nullable=True)
+
+    createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    # Relationships
+    conversation = relationship("Conversation", back_populates="messages")
+
+
+# =============================================================================
+# USER PREFERENCES MODEL - Career preferences from conversations
+# =============================================================================
+
+class UserPreferences(Base):
+    """
+    UserPreferences model - maps to Prisma 'user_preferences' table.
+    Career preferences learned through AI conversations.
+    """
+    __tablename__ = "user_preferences"
+
+    id = Column(String(30), primary_key=True)  # CUID format
+    userId = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+
+    # Job search preferences
+    preferredRoles = Column(Text, nullable=True)  # JSON array
+    preferredLocations = Column(Text, nullable=True)  # JSON array
+    remotePreference = Column(String(20), default="ANY", nullable=False)
+    industries = Column(Text, nullable=True)  # JSON array
+    companySize = Column(Text, nullable=True)  # JSON array
+
+    # Salary expectations
+    salaryMin = Column(Integer, nullable=True)
+    salaryMax = Column(Integer, nullable=True)
+    salaryCurrency = Column(String(10), default="USD", nullable=False)
+
+    # Job search status
+    jobSearchStatus = Column(String(20), default="ACTIVE", nullable=False)
+    experienceLevel = Column(String(20), nullable=True)
+    employmentType = Column(Text, nullable=True)  # JSON array
+
+    # Additional preferences
+    mustHaveSkills = Column(Text, nullable=True)  # JSON array
+    niceToHaveSkills = Column(Text, nullable=True)  # JSON array
+    dealBreakers = Column(Text, nullable=True)  # JSON array
+
+    createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updatedAt = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# =============================================================================
+# MOCK INTERVIEW MODEL - AI-powered interview sessions
+# =============================================================================
+
+class MockInterview(Base):
+    """
+    MockInterview model - maps to Prisma 'mock_interviews' table.
+    AI-conducted mock interview sessions.
+    """
+    __tablename__ = "mock_interviews"
+
+    id = Column(String(30), primary_key=True)  # CUID format
+    userId = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+
+    jobType = Column(String(100), nullable=False)
+    difficulty = Column(String(20), default="MEDIUM", nullable=False)
+    focusAreas = Column(Text, nullable=True)  # JSON array
+    interviewType = Column(String(30), default="GENERAL", nullable=False)
+
+    questions = Column(Text, nullable=True)  # JSON array of Q&A
+
+    # Scoring
+    overallScore = Column(Float, nullable=True)
+    technicalScore = Column(Float, nullable=True)
+    communicationScore = Column(Float, nullable=True)
+    problemSolvingScore = Column(Float, nullable=True)
+
+    # Feedback
+    feedback = Column(Text, nullable=True)
+    strengths = Column(Text, nullable=True)  # JSON array
+    improvements = Column(Text, nullable=True)  # JSON array
+
+    status = Column(String(20), default="STARTED", nullable=False)
+
+    startedAt = Column(DateTime, default=datetime.utcnow, nullable=False)
+    completedAt = Column(DateTime, nullable=True)
+
+    createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updatedAt = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# =============================================================================
+# CANDIDATE OUTREACH MODEL - Recruiter outreach tracking
+# =============================================================================
+
+class CandidateOutreach(Base):
+    """
+    CandidateOutreach model - maps to Prisma 'candidate_outreach' table.
+    Tracks recruiter messages sent to candidates.
+    """
+    __tablename__ = "candidate_outreach"
+
+    id = Column(String(30), primary_key=True)  # CUID format
+    employerId = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    candidateId = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    jobId = Column(String(30), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+
+    subject = Column(String(255), nullable=True)
+    message = Column(Text, nullable=False)
+    personalization = Column(Text, nullable=True)  # JSON
+
+    status = Column(String(20), default="DRAFT", nullable=False)
+
+    sentAt = Column(DateTime, nullable=True)
+    openedAt = Column(DateTime, nullable=True)
+    respondedAt = Column(DateTime, nullable=True)
+    response = Column(Text, nullable=True)
+
+    generatedBy = Column(String(20), default="AI", nullable=False)
+    templateId = Column(String(30), nullable=True)
+
+    createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updatedAt = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# =============================================================================
+# CANDIDATE SEARCH MODEL - Saved recruiter searches
+# =============================================================================
+
+class CandidateSearch(Base):
+    """
+    CandidateSearch model - maps to Prisma 'candidate_searches' table.
+    Saved candidate search queries by recruiters.
+    """
+    __tablename__ = "candidate_searches"
+
+    id = Column(String(30), primary_key=True)  # CUID format
+    employerId = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    jobId = Column(String(30), ForeignKey("jobs.id"), nullable=True, index=True)
+
+    criteria = Column(Text, nullable=False)  # JSON search criteria
+    name = Column(String(255), nullable=True)
+
+    resultCount = Column(Integer, default=0, nullable=False)
+    results = Column(Text, nullable=True)  # JSON array
+
+    isActive = Column(Boolean, default=True, nullable=False)
+    lastRunAt = Column(DateTime, nullable=True)
+
+    createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updatedAt = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
