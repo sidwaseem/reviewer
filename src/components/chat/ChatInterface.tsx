@@ -70,25 +70,32 @@ export function ChatInterface({
       if (!response.ok) throw new Error('Failed to load conversation');
 
       const data = await response.json();
+      // Map snake_case API response to camelCase
+      const conversationIdVal = data.conversation_id || data.conversationId || convId;
+      const agentTypeVal = data.agent_type || data.agentType;
+      const totalCount = data.total_count || data.totalCount || 0;
+      const lastMsg = data.messages[data.messages.length - 1];
+      const firstMsg = data.messages[0];
+
       setConversation({
-        id: data.conversation_id,
+        id: conversationIdVal,
         userId,
-        agentType: data.agent_type,
+        agentType: agentTypeVal,
         title: data.title,
         status: data.status,
-        messageCount: data.total_count,
-        lastMessageAt: data.messages[data.messages.length - 1]?.createdAt,
-        createdAt: data.messages[0]?.createdAt || new Date().toISOString(),
+        messageCount: totalCount,
+        lastMessageAt: lastMsg?.created_at || lastMsg?.createdAt,
+        createdAt: firstMsg?.created_at || firstMsg?.createdAt || new Date().toISOString(),
       });
       setMessages(data.messages.map((m: any) => ({
         id: m.id,
-        conversationId: m.conversation_id,
+        conversationId: m.conversation_id || m.conversationId,
         role: m.role,
         content: m.content,
         metadata: m.metadata,
         rating: m.rating,
         feedback: m.feedback,
-        createdAt: m.created_at,
+        createdAt: m.created_at || m.createdAt,
       })));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load conversation');
@@ -116,17 +123,23 @@ export function ChatInterface({
 
       if (!response.ok) throw new Error('Failed to start conversation');
 
-      const data: StartConversationResponse = await response.json();
+      const data = await response.json();
+
+      // Map snake_case API response to camelCase
+      const conversationId = data.conversation_id || data.conversationId;
+      const agentTypeValue = data.agent_type || data.agentType;
+      const createdAtValue = data.created_at || data.createdAt;
+      const initialResponseValue = data.initial_response || data.initialResponse;
 
       setConversation({
-        id: data.conversationId,
+        id: conversationId,
         userId,
-        agentType: data.agentType as AgentType,
+        agentType: agentTypeValue as AgentType,
         title: data.title,
         status: data.status as any,
         messageCount: initialMessage ? 2 : 1,
-        lastMessageAt: data.createdAt,
-        createdAt: data.createdAt,
+        lastMessageAt: createdAtValue,
+        createdAt: createdAtValue,
       });
 
       // Add messages
@@ -135,27 +148,27 @@ export function ChatInterface({
       if (initialMessage) {
         newMessages.push({
           id: `user-${Date.now()}`,
-          conversationId: data.conversationId,
+          conversationId: conversationId,
           role: 'USER',
           content: initialMessage,
-          createdAt: data.createdAt,
+          createdAt: createdAtValue,
         });
       }
 
-      if (data.initialResponse) {
+      if (initialResponseValue) {
         newMessages.push({
           id: `assistant-${Date.now()}`,
-          conversationId: data.conversationId,
+          conversationId: conversationId,
           role: 'ASSISTANT',
-          content: data.initialResponse,
-          createdAt: data.createdAt,
+          content: initialResponseValue,
+          createdAt: createdAtValue,
         });
       }
 
       setMessages(newMessages);
       setSuggestions(data.suggestions || []);
 
-      onConversationCreated?.(data.conversationId);
+      onConversationCreated?.(conversationId);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start conversation');
     } finally {
@@ -201,23 +214,47 @@ export function ChatInterface({
 
       if (!response.ok) throw new Error('Failed to send message');
 
-      const data: SendMessageResponse = await response.json();
+      const data = await response.json();
+
+      // Map snake_case API response to camelCase
+      const messageId = data.message_id || data.messageId;
+      const conversationIdVal = data.conversation_id || data.conversationId;
+      const createdAtVal = data.created_at || data.createdAt;
 
       // Add assistant response
       const assistantMessage: ChatMessageType = {
-        id: data.messageId,
-        conversationId: data.conversationId,
+        id: messageId,
+        conversationId: conversationIdVal,
         role: 'ASSISTANT',
         content: data.response,
         metadata: data.metadata,
-        createdAt: data.createdAt,
+        createdAt: createdAtVal,
       };
       setMessages((prev) => [...prev, assistantMessage]);
 
-      // Update suggestions and data
+      // Update suggestions and data - map snake_case to camelCase for jobs and candidates
       setSuggestions(data.suggestions || []);
-      setJobs(data.jobs || []);
-      setCandidates(data.candidates || []);
+      const mappedJobs = (data.jobs || []).map((j: any) => ({
+        id: j.id,
+        title: j.title,
+        company: j.company,
+        location: j.location,
+        salaryRange: j.salary_range || j.salaryRange,
+        isRemote: j.is_remote ?? j.isRemote ?? false,
+        matchScore: j.match_score || j.matchScore,
+        matchReasons: j.match_reasons || j.matchReasons,
+      }));
+      const mappedCandidates = (data.candidates || []).map((c: any) => ({
+        id: c.id,
+        name: c.name,
+        title: c.title,
+        skills: c.skills,
+        experienceYears: c.experience_years || c.experienceYears,
+        matchScore: c.match_score || c.matchScore,
+        matchReasons: c.match_reasons || c.matchReasons,
+      }));
+      setJobs(mappedJobs);
+      setCandidates(mappedCandidates);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send message');
       // Remove optimistic message on error

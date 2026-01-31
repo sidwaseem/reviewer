@@ -35,7 +35,17 @@ class ConversationService:
         initial_context: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """Create a new conversation"""
+        from app.db.models import User
+
         async with get_db_session() as session:
+            # Verify user exists to provide helpful error message
+            user_query = select(User).where(User.id == user_id)
+            user_result = await session.execute(user_query)
+            user = user_result.scalar_one_or_none()
+
+            if not user:
+                raise ValueError(f"User with ID '{user_id}' not found. Please ensure you are logged in with a valid account.")
+
             conversation = Conversation(
                 id=generate_id(),
                 userId=user_id,
@@ -156,7 +166,7 @@ class ConversationService:
                 conversationId=conversation_id,
                 role=role,
                 content=content,
-                metadata=json.dumps(metadata) if metadata else None
+                metaData=json.dumps(metadata) if metadata else None
             )
             session.add(message)
 
@@ -222,7 +232,17 @@ class ConversationService:
         user_id: str
     ) -> Dict[str, Any]:
         """Get or create user preferences"""
+        from app.db.models import User
+
         async with get_db_session() as session:
+            # Verify user exists first
+            user_query = select(User).where(User.id == user_id)
+            user_result = await session.execute(user_query)
+            user = user_result.scalar_one_or_none()
+
+            if not user:
+                raise ValueError(f"User with ID '{user_id}' not found. Please ensure you are logged in with a valid account.")
+
             query = select(UserPreferences).where(UserPreferences.userId == user_id)
             result = await session.execute(query)
             preferences = result.scalar_one_or_none()
@@ -296,7 +316,7 @@ class ConversationService:
             "conversationId": message.conversationId,
             "role": message.role,
             "content": message.content,
-            "metadata": json.loads(message.metadata) if message.metadata else None,
+            "metadata": json.loads(message.metaData) if message.metaData else None,
             "rating": message.rating,
             "feedback": message.feedback,
             "createdAt": message.createdAt.isoformat() if message.createdAt else None

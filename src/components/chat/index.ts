@@ -7,3 +7,4 @@ export { ChatSidebar } from './ChatSidebar';
 export { QuickActions } from './QuickActions';
 export { JobSuggestionCard } from './JobSuggestionCard';
 export { CandidateSuggestionCard } from './CandidateSuggestionCard';
+export { FloatingChatBot } from './FloatingChatBot';

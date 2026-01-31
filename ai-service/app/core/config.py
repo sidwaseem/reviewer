@@ -22,6 +22,25 @@ class Settings(BaseSettings):
     LLM_TEMPERATURE: float = 0.1
     LLM_MAX_TOKENS: int = 2000
 
+    # Local LLM Configuration (alternative naming)
+    LOCAL_LLM_ENABLED: bool = False
+    LOCAL_LLM_ENDPOINT: Optional[str] = None
+    LOCAL_LLM_MODEL: Optional[str] = None
+
+    @property
+    def effective_api_base(self) -> Optional[str]:
+        """Get the effective API base URL (prefer LOCAL_LLM_ENDPOINT if enabled)"""
+        if self.LOCAL_LLM_ENABLED and self.LOCAL_LLM_ENDPOINT:
+            return self.LOCAL_LLM_ENDPOINT
+        return self.OPENAI_API_BASE
+
+    @property
+    def effective_model(self) -> str:
+        """Get the effective model name (prefer LOCAL_LLM_MODEL if enabled)"""
+        if self.LOCAL_LLM_ENABLED and self.LOCAL_LLM_MODEL:
+            return self.LOCAL_LLM_MODEL
+        return self.LLM_MODEL
+
     # Embedding Configuration
     EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
     EMBEDDING_DIMENSION: int = 384

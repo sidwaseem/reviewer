@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useSession } from "next-auth/react";
 import { SignOutButton } from "@/components/auth/SignOutButton";
-import { Bell, Menu, X } from "lucide-react";
+import { Bell, Menu, X, MessageCircle, Sparkles } from "lucide-react";
 
 export function Header() {
   const { data: session } = useSession();
@@ -73,6 +73,20 @@ export function Header() {
                 className="text-sm font-medium text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
               >
                 Jobs
+              </Link>
+              <Link
+                href="/chat"
+                className="flex items-center gap-1 text-sm font-medium text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+              >
+                <MessageCircle className="h-4 w-4" />
+                AI Chat
+              </Link>
+              <Link
+                href="/features"
+                className="flex items-center gap-1 text-sm font-medium text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+              >
+                <Sparkles className="h-4 w-4" />
+                Features
               </Link>
               <Link
                 href="/#pricing"
@@ -178,6 +192,22 @@ export function Header() {
               className="block text-base font-medium text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white py-2"
             >
               Jobs
+            </Link>
+            <Link
+              href="/chat"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2 text-base font-medium text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white py-2"
+            >
+              <MessageCircle className="h-5 w-5" />
+              AI Chat
+            </Link>
+            <Link
+              href="/features"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2 text-base font-medium text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white py-2"
+            >
+              <Sparkles className="h-5 w-5" />
+              AI Features
             </Link>
             <Link
               href="/#pricing"

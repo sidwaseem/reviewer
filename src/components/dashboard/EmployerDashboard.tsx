@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { Briefcase, Users, PieChart, Clock, Plus } from "lucide-react";
+import { Briefcase, Users, PieChart, Clock, Plus, MessageCircle, Search, Mail, CheckSquare } from "lucide-react";
 
 export default async function EmployerDashboard({ userId }: { userId: string }) {
     const user = await prisma.user.findUnique({
@@ -90,6 +90,66 @@ export default async function EmployerDashboard({ userId }: { userId: string }) 
                                 </dl>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* AI Assistant - Jill Card */}
+            <div className="mb-8 overflow-hidden rounded-lg bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900/20 dark:to-purple-800/20 shadow border border-purple-200 dark:border-purple-800">
+                <div className="px-4 py-5 sm:p-6">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <div className="w-12 h-12 rounded-full bg-purple-600 flex items-center justify-center">
+                                <MessageCircle className="h-6 w-6 text-white" />
+                            </div>
+                            <div>
+                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                                    Meet Jill - Your AI Recruiting Assistant
+                                </h3>
+                                <p className="text-sm text-gray-600 dark:text-gray-300">
+                                    Find candidates, draft outreach, and streamline your hiring process
+                                </p>
+                            </div>
+                        </div>
+                        <Link
+                            href="/chat"
+                            className="inline-flex items-center rounded-md bg-purple-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500"
+                        >
+                            <MessageCircle className="mr-2 h-4 w-4" />
+                            Chat with Jill
+                        </Link>
+                    </div>
+
+                    {/* Quick Actions with Jill */}
+                    <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <Link
+                            href="/chat?action=find-candidates"
+                            className="flex items-center gap-2 p-3 bg-white/50 dark:bg-gray-800/50 rounded-lg hover:bg-white dark:hover:bg-gray-800 transition-colors"
+                        >
+                            <Search className="h-4 w-4 text-purple-600" />
+                            <span className="text-sm text-gray-700 dark:text-gray-300">Find Candidates</span>
+                        </Link>
+                        <Link
+                            href="/chat?action=draft-outreach"
+                            className="flex items-center gap-2 p-3 bg-white/50 dark:bg-gray-800/50 rounded-lg hover:bg-white dark:hover:bg-gray-800 transition-colors"
+                        >
+                            <Mail className="h-4 w-4 text-purple-600" />
+                            <span className="text-sm text-gray-700 dark:text-gray-300">Draft Outreach</span>
+                        </Link>
+                        <Link
+                            href="/chat?action=screen-candidate"
+                            className="flex items-center gap-2 p-3 bg-white/50 dark:bg-gray-800/50 rounded-lg hover:bg-white dark:hover:bg-gray-800 transition-colors"
+                        >
+                            <CheckSquare className="h-4 w-4 text-purple-600" />
+                            <span className="text-sm text-gray-700 dark:text-gray-300">Screen Candidate</span>
+                        </Link>
+                        <Link
+                            href="/chat?action=plan-interview"
+                            className="flex items-center gap-2 p-3 bg-white/50 dark:bg-gray-800/50 rounded-lg hover:bg-white dark:hover:bg-gray-800 transition-colors"
+                        >
+                            <Users className="h-4 w-4 text-purple-600" />
+                            <span className="text-sm text-gray-700 dark:text-gray-300">Plan Interview</span>
+                        </Link>
                     </div>
                 </div>
             </div>

@@ -6,6 +6,17 @@ import { formatDistanceToNow } from 'date-fns';
 import { Conversation, AgentType } from '@/types/chat';
 import { AgentAvatar } from './AgentAvatar';
 
+function safeFormatTime(dateValue: string | Date | undefined | null): string | null {
+  if (!dateValue) return null;
+  try {
+    const date = new Date(dateValue);
+    if (isNaN(date.getTime())) return null;
+    return formatDistanceToNow(date, { addSuffix: true });
+  } catch {
+    return null;
+  }
+}
+
 interface ChatSidebarProps {
   conversations: Conversation[];
   activeId?: string;
@@ -128,8 +139,8 @@ export function ChatSidebar({
                       </p>
                       <p className="text-xs text-gray-500 dark:text-gray-400">
                         {conversation.messageCount} messages
-                        {conversation.lastMessageAt && (
-                          <> · {formatDistanceToNow(new Date(conversation.lastMessageAt), { addSuffix: true })}</>
+                        {safeFormatTime(conversation.lastMessageAt) && (
+                          <> · {safeFormatTime(conversation.lastMessageAt)}</>
                         )}
                       </p>
                     </div>

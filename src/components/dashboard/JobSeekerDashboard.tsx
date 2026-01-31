@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { FileText, Calendar, Star, Globe, MoreVertical } from "lucide-react";
+import { FileText, Calendar, Star, Globe, MoreVertical, MessageCircle, Sparkles, Mic, DollarSign, FileEdit, Briefcase } from "lucide-react";
 import CVListActions from "@/components/cv/CVListActions";
 
 export default async function JobSeekerDashboard({ userId }: { userId: string }) {
@@ -64,33 +64,83 @@ export default async function JobSeekerDashboard({ userId }: { userId: string })
                 </div>
             </div>
 
-            {/* Post a Job Card (Upsell/Cross-role) */}
-            <div className="overflow-hidden rounded-lg bg-white dark:bg-gray-800 shadow">
+            {/* AI Assistant - Jack Card */}
+            <div className="overflow-hidden rounded-lg bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 shadow border border-blue-200 dark:border-blue-800">
                 <div className="px-4 py-5 sm:p-6">
-                    <h3 className="text-base font-semibold leading-6 text-gray-900 dark:text-white">
-                        For Employers
-                    </h3>
-                    <div className="mt-2 max-w-xl text-sm text-gray-500 dark:text-gray-400">
+                    <div className="flex items-center gap-3 mb-2">
+                        <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center">
+                            <MessageCircle className="h-5 w-5 text-white" />
+                        </div>
+                        <h3 className="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                            Chat with Jack
+                        </h3>
+                    </div>
+                    <div className="mt-2 max-w-xl text-sm text-gray-600 dark:text-gray-300">
                         <p>
-                            Post a job opening and find the perfect candidate with AI
-                            matching.
+                            Your AI career assistant. Get help with job search, interview prep, salary negotiation, and career advice.
                         </p>
                     </div>
                     <div className="mt-5 flex gap-3">
                         <Link
-                            href="/jobs/new"
-                            className="inline-flex items-center rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600"
+                            href="/chat"
+                            className="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500"
                         >
-                            Post a Job
+                            <MessageCircle className="mr-2 h-4 w-4" />
+                            Start Chat
                         </Link>
                         <Link
-                            href="/company/edit"
+                            href="/features"
                             className="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 dark:bg-gray-800 dark:text-white dark:ring-gray-600 dark:hover:bg-gray-700"
                         >
-                            {user?.companyId ? "Manage Company" : "Create Company"}
+                            <Sparkles className="mr-2 h-4 w-4" />
+                            AI Features
                         </Link>
                     </div>
                 </div>
+            </div>
+
+            {/* AI Features Quick Access */}
+            <div className="col-span-1 sm:col-span-2 lg:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-4">
+                <Link
+                    href="/features/interview"
+                    className="flex flex-col items-center p-4 bg-white dark:bg-gray-800 rounded-lg shadow hover:shadow-md transition-shadow text-center"
+                >
+                    <div className="w-12 h-12 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center mb-3">
+                        <Mic className="h-6 w-6 text-orange-600 dark:text-orange-400" />
+                    </div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">Mock Interview</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">Practice with AI</span>
+                </Link>
+                <Link
+                    href="/features/salary"
+                    className="flex flex-col items-center p-4 bg-white dark:bg-gray-800 rounded-lg shadow hover:shadow-md transition-shadow text-center"
+                >
+                    <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mb-3">
+                        <DollarSign className="h-6 w-6 text-green-600 dark:text-green-400" />
+                    </div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">Salary Insights</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">Market rates & negotiation</span>
+                </Link>
+                <Link
+                    href="/features/cover-letter"
+                    className="flex flex-col items-center p-4 bg-white dark:bg-gray-800 rounded-lg shadow hover:shadow-md transition-shadow text-center"
+                >
+                    <div className="w-12 h-12 rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center mb-3">
+                        <FileEdit className="h-6 w-6 text-purple-600 dark:text-purple-400" />
+                    </div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">Cover Letter</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">AI-generated letters</span>
+                </Link>
+                <Link
+                    href="/features/application"
+                    className="flex flex-col items-center p-4 bg-white dark:bg-gray-800 rounded-lg shadow hover:shadow-md transition-shadow text-center"
+                >
+                    <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mb-3">
+                        <Briefcase className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">Application Help</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">Research & prep</span>
+                </Link>
             </div>
 
             {/* Recent CVs List */}

@@ -3,7 +3,7 @@ Chat API Routes - Endpoints for AI chat conversations with Jack and Jill agents.
 """
 
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Union
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 import logging
@@ -33,6 +33,20 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def safe_parse_datetime(value: Union[str, datetime, None]) -> Optional[datetime]:
+    """Safely parse a datetime value that might be a string, datetime, or None"""
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        try:
+            return datetime.fromisoformat(value.replace('Z', '+00:00'))
+        except (ValueError, AttributeError):
+            return datetime.utcnow()
+    return datetime.utcnow()
+
+
 @router.post("/start", response_model=StartConversationResponse)
 async def start_conversation(
     request: StartConversationRequest,
@@ -46,13 +60,16 @@ async def start_conversation(
     - **title**: Optional conversation title
     """
     try:
-        # Create conversation
-        conversation = await conversation_service.create_conversation(
-            user_id=user_id,
-            agent_type=request.agent_type.value,
-            title=request.title,
-            initial_context=request.context
-        )
+        # Create conversation (validates user exists)
+        try:
+            conversation = await conversation_service.create_conversation(
+                user_id=user_id,
+                agent_type=request.agent_type.value,
+                title=request.title,
+                initial_context=request.context
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=404, detail=str(e))
 
         initial_response = None
         suggestions = None
@@ -100,11 +117,11 @@ async def start_conversation(
         return StartConversationResponse(
             conversation_id=conversation["id"],
             agent_type=conversation["agentType"],
-            title=conversation["title"],
+            title=conversation["title"] or f"Chat with {request.agent_type.value}",
             status=conversation["status"],
             initial_response=initial_response,
             suggestions=suggestions,
-            created_at=datetime.fromisoformat(conversation["createdAt"])
+            created_at=safe_parse_datetime(conversation.get("createdAt")) or datetime.utcnow()
         )
 
     except Exception as e:
@@ -180,7 +197,7 @@ async def send_message(
             jobs=jobs,
             candidates=candidates,
             metadata=agent_response.metadata,
-            created_at=datetime.fromisoformat(assistant_msg["createdAt"])
+            created_at=safe_parse_datetime(assistant_msg.get("createdAt")) or datetime.utcnow()
         )
 
     except HTTPException:
@@ -230,7 +247,7 @@ async def get_conversation_history(
                     metadata=m.get("metadata"),
                     rating=m.get("rating"),
                     feedback=m.get("feedback"),
-                    created_at=datetime.fromisoformat(m["createdAt"])
+                    created_at=safe_parse_datetime(m.get("createdAt")) or datetime.utcnow()
                 ) for m in messages
             ],
             total_count=conversation.get("messageCount", len(messages))
@@ -272,9 +289,9 @@ async def list_conversations(
                     title=c.get("title"),
                     status=c["status"],
                     message_count=c.get("messageCount", 0),
-                    last_message_at=datetime.fromisoformat(c["lastMessageAt"]) if c.get("lastMessageAt") else None,
-                    created_at=datetime.fromisoformat(c["createdAt"]),
-                    updated_at=datetime.fromisoformat(c["updatedAt"]) if c.get("updatedAt") else None
+                    last_message_at=safe_parse_datetime(c.get("lastMessageAt")),
+                    created_at=safe_parse_datetime(c.get("createdAt")) or datetime.utcnow(),
+                    updated_at=safe_parse_datetime(c.get("updatedAt"))
                 ) for c in conversations
             ],
             total_count=len(conversations),
@@ -370,8 +387,8 @@ async def get_preferences(
             must_have_skills=preferences.get("mustHaveSkills"),
             nice_to_have_skills=preferences.get("niceToHaveSkills"),
             deal_breakers=preferences.get("dealBreakers"),
-            created_at=datetime.fromisoformat(preferences["createdAt"]),
-            updated_at=datetime.fromisoformat(preferences["updatedAt"]) if preferences.get("updatedAt") else None
+            created_at=safe_parse_datetime(preferences.get("createdAt")) or datetime.utcnow(),
+            updated_at=safe_parse_datetime(preferences.get("updatedAt"))
         )
 
     except Exception as e:
@@ -408,8 +425,8 @@ async def update_preferences(
             must_have_skills=preferences.get("mustHaveSkills"),
             nice_to_have_skills=preferences.get("niceToHaveSkills"),
             deal_breakers=preferences.get("dealBreakers"),
-            created_at=datetime.fromisoformat(preferences["createdAt"]),
-            updated_at=datetime.fromisoformat(preferences["updatedAt"]) if preferences.get("updatedAt") else None
+            created_at=safe_parse_datetime(preferences.get("createdAt")) or datetime.utcnow(),
+            updated_at=safe_parse_datetime(preferences.get("updatedAt"))
         )
 
     except Exception as e:

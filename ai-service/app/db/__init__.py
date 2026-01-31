@@ -26,6 +26,8 @@ from app.db.models import (
     MockInterview,
     CandidateOutreach,
     CandidateSearch,
+    JobSource,
+    ExternalJob,
 )
 
 __all__ = [
@@ -60,4 +62,6 @@ __all__ = [
     "MockInterview",
     "CandidateOutreach",
     "CandidateSearch",
+    "JobSource",
+    "ExternalJob",
 ]

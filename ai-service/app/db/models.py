@@ -560,7 +560,7 @@ class Message(Base):
 
     role = Column(String(20), nullable=False)  # USER, ASSISTANT, SYSTEM
     content = Column(Text, nullable=False)
-    metadata = Column(Text, nullable=True)  # JSON metadata
+    metaData = Column(Text, name="metadata", nullable=True)  # JSON metadata
 
     rating = Column(Integer, nullable=True)  # 1-5 rating
     feedback = Column(Text, nullable=True)
@@ -709,6 +709,115 @@ class CandidateSearch(Base):
 
     isActive = Column(Boolean, default=True, nullable=False)
     lastRunAt = Column(DateTime, nullable=True)
+
+    createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updatedAt = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# =============================================================================
+# JOB SOURCE MODEL - External job board configurations
+# =============================================================================
+
+class JobSource(Base):
+    """
+    JobSource model - maps to Prisma 'job_sources' table.
+    External job board configurations.
+    """
+    __tablename__ = "job_sources"
+
+    id = Column(String(30), primary_key=True)  # CUID format
+    name = Column(String(255), unique=True, nullable=False)
+    type = Column(String(50), default="API", nullable=False)  # API, RSS, SCRAPER, MANUAL
+    config = Column(Text, nullable=True)  # JSON configuration
+    lastSync = Column(DateTime, nullable=True)
+    isActive = Column(Boolean, default=True, nullable=False)
+
+    createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updatedAt = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relationships
+    externalJobs = relationship("ExternalJob", back_populates="source", cascade="all, delete-orphan")
+
+
+# =============================================================================
+# EXTERNAL JOB MODEL - Aggregated external jobs
+# =============================================================================
+
+class ExternalJob(Base):
+    """
+    ExternalJob model - maps to Prisma 'external_jobs' table.
+    Aggregated external jobs.
+    """
+    __tablename__ = "external_jobs"
+
+    id = Column(String(30), primary_key=True)  # CUID format
+    sourceId = Column(String(30), ForeignKey("job_sources.id", ondelete="CASCADE"), nullable=False, index=True)
+    externalId = Column(String(255), nullable=False)  # ID from source
+
+    title = Column(String(255), nullable=False)
+    company = Column(String(255), nullable=False)
+    location = Column(String(255), nullable=True)
+    salary = Column(Text, nullable=True)  # JSON: {min, max, currency}
+    description = Column(Text, nullable=False)
+    url = Column(String(500), nullable=False)
+    postedAt = Column(DateTime, nullable=False)
+    expiresAt = Column(DateTime, nullable=True)
+    processedAt = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    # Relationships
+    source = relationship("JobSource", back_populates="externalJobs")
+
+
+# =============================================================================
+# AUDIT LOG MODEL - System audit trail
+# =============================================================================
+
+class AuditLog(Base):
+    """
+    AuditLog model - maps to Prisma 'audit_logs' table.
+    Tracks important system events.
+    """
+    __tablename__ = "audit_logs"
+
+    id = Column(String(30), primary_key=True)  # CUID format
+    userId = Column(String(30), nullable=True, index=True)
+    userEmail = Column(String(255), nullable=True)
+
+    action = Column(String(50), nullable=False, index=True)
+    entityType = Column(String(50), nullable=False, index=True)
+    entityId = Column(String(30), nullable=True)
+
+    previousData = Column(Text, nullable=True)
+    newData = Column(Text, nullable=True)
+
+    ipAddress = Column(String(50), nullable=True)
+    userAgent = Column(String(500), nullable=True)
+
+    metaData = Column(Text, name="metadata", nullable=True)  # Renamed for reserved keyword
+
+    createdAt = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+
+# =============================================================================
+# SYSTEM CONFIG MODEL - Application configuration
+# =============================================================================
+
+class SystemConfig(Base):
+    """
+    SystemConfig model - maps to Prisma 'system_configs' table.
+    Stores application-level settings.
+    """
+    __tablename__ = "system_configs"
+
+    id = Column(String(30), primary_key=True)  # CUID format
+    key = Column(String(100), unique=True, nullable=False, index=True)
+    value = Column(Text, nullable=False)
+    description = Column(String(255), nullable=True)
+
+    category = Column(String(50), default="general", nullable=False, index=True)
+
+    isPublic = Column(Boolean, default=False, nullable=False)
+    isEditable = Column(Boolean, default=True, nullable=False)
 
     createdAt = Column(DateTime, default=datetime.utcnow, nullable=False)
     updatedAt = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

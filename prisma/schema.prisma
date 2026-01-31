@@ -1127,3 +1127,47 @@ model CandidateSearch {
 
   @@map("candidate_searches")
 }
+
+// =============================================================================
+// JOB SOURCE MODEL - External job board configurations
+// =============================================================================
+
+model JobSource {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  type        String   @default("API") // API, RSS, SCRAPER, MANUAL
+  config      String?  // JSON configuration: API keys, endpoints, etc.
+  lastSync    DateTime?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  externalJobs ExternalJob[]
+
+  @@map("job_sources")
+}
+
+// =============================================================================
+// EXTERNAL JOB MODEL - Aggregated external jobs
+// =============================================================================
+
+model ExternalJob {
+  id            String   @id @default(cuid())
+  sourceId      String
+  source        JobSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  externalId    String   // ID from source
+
+  title         String
+  company       String
+  location      String?
+  salary        String?  // JSON: {min, max, currency}
+  description   String   @db.Text
+  url           String
+  postedAt      DateTime
+  expiresAt     DateTime?
+  processedAt   DateTime @default(now())
+
+  @@unique([sourceId, externalId])
+  @@index([postedAt])
+  @@index([sourceId])
+  @@map("external_jobs")
+}

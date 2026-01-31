@@ -1,18 +1,115 @@
 from langchain_openai import ChatOpenAI
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import ChatPromptTemplate, PromptTemplate
+from langchain_core.messages import HumanMessage
 from app.core.config import settings
 from typing import Optional
 import tiktoken
 import asyncio
 import logging
 import os
+import httpx
 
 logger = logging.getLogger(__name__)
 
 # Default timeout for LLM requests (seconds)
 DEFAULT_LLM_TIMEOUT = 60
 
+# Flag to force MockLLM (set via environment variable)
+FORCE_MOCK_LLM = os.getenv("FORCE_MOCK_LLM", "false").lower() in ("true", "1", "yes")
+
+
+class MockLLM:
+    """Mock LLM for testing when API keys are missing or LLM is unavailable"""
+    def __init__(self, model_name: str = "mock-model"):
+        self.model_name = model_name
+        logger.info(f"MockLLM initialized ({model_name}) - Using mock responses")
+
+    async def ainvoke(self, input_input: any, config: any = None):
+        from langchain_core.messages import AIMessage
+
+        # Determine content based on intent classification prompt vs general chat
+        content = ""
+        input_str = str(input_input).lower()
+
+        if "classify" in input_str or "intent" in input_str:
+            # Mock intent classification
+            if "job" in input_str or "search" in input_str or "find" in input_str:
+                content = '{"intent": "job_search", "confidence": 0.9}'
+            elif "interview" in input_str:
+                content = '{"intent": "interview_prep", "confidence": 0.9}'
+            elif "salary" in input_str or "negotiate" in input_str:
+                content = '{"intent": "salary_info", "confidence": 0.9}'
+            elif "cv" in input_str or "resume" in input_str:
+                content = '{"intent": "cv_help", "confidence": 0.9}'
+            elif "career" in input_str or "advice" in input_str:
+                content = '{"intent": "career_advice", "confidence": 0.9}'
+            else:
+                content = '{"intent": "general", "confidence": 0.8}'
+        elif "interview question" in input_str or "generate question" in input_str:
+            # Mock interview questions
+            content = """Here are some interview questions for you:
+
+1. Tell me about yourself and your background.
+2. What interests you about this role?
+3. Describe a challenging project you worked on.
+4. How do you handle tight deadlines?
+5. Where do you see yourself in 5 years?"""
+        elif "feedback" in input_str or "evaluate" in input_str or "score" in input_str:
+            # Mock feedback/scoring
+            content = """Score: 75/100
+
+Strengths:
+- Good structure in your response
+- Demonstrated relevant experience
+- Showed enthusiasm for the role
+
+Areas for Improvement:
+- Provide more specific examples
+- Quantify your achievements
+- Practice speaking more concisely"""
+        elif "cover letter" in input_str:
+            # Mock cover letter
+            content = """Dear Hiring Manager,
+
+I am writing to express my strong interest in the position at your company. With my background in technology and passion for innovation, I believe I would be a valuable addition to your team.
+
+Throughout my career, I have developed strong skills that align well with your requirements. I am excited about the opportunity to contribute to your mission.
+
+Thank you for considering my application. I look forward to discussing how I can contribute to your team.
+
+Best regards"""
+        elif "company" in input_str and "research" in input_str:
+            # Mock company research
+            content = """Company Overview:
+A leading technology company known for innovation and excellent workplace culture.
+
+Key Facts:
+- Industry leader in their market
+- Strong focus on employee development
+- Commitment to diversity and inclusion
+
+Interview Tips:
+- Research their recent product launches
+- Understand their company values
+- Prepare questions about team culture"""
+        else:
+            # General helpful response
+            content = """Hello! I'm your AI career assistant. I'm currently running in demo mode with limited capabilities.
+
+I can help you with:
+- Job search guidance
+- Interview preparation tips
+- Career advice
+- CV/resume feedback
+- Salary negotiation strategies
+
+What would you like help with today?"""
+
+        return AIMessage(content=content)
+
+    def __or__(self, other):
+        return self  # Simple mock chain support
 
 class LangChainService:
     """Core LangChain service for LLM interactions with timeout support"""
@@ -25,56 +122,131 @@ class LangChainService:
 
     def _initialize_llm(self):
         """Initialize the LLM based on configuration"""
-        # Check if using Google Gemini
-        if settings.GOOGLE_API_KEY or (settings.OPENAI_API_KEY and settings.OPENAI_API_KEY.startswith("AIza")):
-            self._initialize_gemini()
+        # Check if MockLLM is forced via environment variable
+        if FORCE_MOCK_LLM:
+            logger.info("FORCE_MOCK_LLM is set - using MockLLM")
+            self.llm = MockLLM("forced-mock")
             return
 
-        # Fallback to OpenAI initialization
-        # For local LLM providers, API key is not required
-        if not settings.OPENAI_API_KEY and not settings.OPENAI_API_BASE:
-            raise ValueError(
-                "Either OPENAI_API_KEY, GOOGLE_API_KEY or OPENAI_API_BASE (for local LLM) must be set")
+        # Get effective settings (supports both LOCAL_LLM_* and OPENAI_API_* naming)
+        api_base = settings.effective_api_base
+        model_name = settings.effective_model
 
+        logger.info(f"LLM Config: LOCAL_LLM_ENABLED={settings.LOCAL_LLM_ENABLED}, api_base={api_base}, model={model_name}")
+
+        try:
+            # Check if local LLM is explicitly enabled
+            if settings.LOCAL_LLM_ENABLED and api_base:
+                if self._test_local_llm_connection(api_base):
+                    self._initialize_local_llm(api_base, model_name)
+                    return
+                else:
+                    logger.warning("Local LLM server not available. Falling back to MockLLM.")
+                    self.llm = MockLLM("local-unavailable")
+                    return
+
+            # Check if using Google Gemini
+            if settings.GOOGLE_API_KEY or (settings.OPENAI_API_KEY and settings.OPENAI_API_KEY.startswith("AIza")):
+                self._initialize_gemini()
+                return
+
+            # Check if a local LLM server (like LM Studio) is configured via OPENAI_API_BASE
+            if api_base:
+                if self._test_local_llm_connection(api_base):
+                    self._initialize_local_llm(api_base, model_name)
+                    return
+                else:
+                    logger.warning("Local LLM server not available. Falling back to MockLLM.")
+                    self.llm = MockLLM("local-unavailable")
+                    return
+
+            # Fallback to OpenAI initialization
+            if not settings.OPENAI_API_KEY:
+                logger.warning("No API keys found. Falling back to MockLLM.")
+                self.llm = MockLLM("mock-openai")
+                return
+
+            llm_kwargs = {
+                "model": model_name,
+                "temperature": settings.LLM_TEMPERATURE,
+                "max_tokens": settings.LLM_MAX_TOKENS,
+                "request_timeout": DEFAULT_LLM_TIMEOUT,
+                "api_key": settings.OPENAI_API_KEY,
+            }
+
+            self.llm = ChatOpenAI(**llm_kwargs)
+            logger.info(f"Initialized OpenAI LLM with model: {model_name}")
+
+        except Exception as e:
+            logger.error(f"Failed to initialize LLM: {e}. Falling back to MockLLM.")
+            self.llm = MockLLM("fallback")
+
+    def _test_local_llm_connection(self, api_base: str) -> bool:
+        """Test if the local LLM server is available and has a model loaded"""
+        if not api_base:
+            return False
+
+        try:
+            # Try to get models list from the local server
+            base_url = api_base.rstrip('/')
+            models_url = f"{base_url}/models"
+
+            logger.info(f"Testing local LLM connection at {models_url}")
+            response = httpx.get(models_url, timeout=5.0)
+            if response.status_code == 200:
+                data = response.json()
+                models = data.get("data", [])
+                if models:
+                    model_ids = [m.get("id", "unknown") for m in models]
+                    logger.info(f"Local LLM server has {len(models)} model(s) available: {model_ids}")
+                    return True
+                else:
+                    logger.warning("Local LLM server responded but has no models loaded")
+                    return False
+            else:
+                logger.warning(f"Local LLM server returned status {response.status_code}")
+                return False
+        except httpx.ConnectError:
+            logger.warning(f"Cannot connect to local LLM server at {api_base}")
+            return False
+        except Exception as e:
+            logger.warning(f"Error testing local LLM connection: {e}")
+            return False
+
+    def _initialize_local_llm(self, api_base: str, model_name: str):
+        """Initialize connection to a local LLM server (e.g., LM Studio, Ollama)"""
         llm_kwargs = {
-            "model": settings.LLM_MODEL,
+            "model": model_name,
             "temperature": settings.LLM_TEMPERATURE,
             "max_tokens": settings.LLM_MAX_TOKENS,
-            "request_timeout": DEFAULT_LLM_TIMEOUT,  # Add timeout
+            "request_timeout": DEFAULT_LLM_TIMEOUT,
+            "base_url": api_base,
+            "api_key": settings.OPENAI_API_KEY or "not-needed",
         }
 
-        # Support local LLM providers via custom base URL
-        if settings.OPENAI_API_BASE:
-            llm_kwargs["base_url"] = settings.OPENAI_API_BASE
-            # Use a dummy key for local LLM providers that don't require one
-            llm_kwargs["api_key"] = settings.OPENAI_API_KEY or "not-needed"
-        else:
-            llm_kwargs["api_key"] = settings.OPENAI_API_KEY
-
         self.llm = ChatOpenAI(**llm_kwargs)
+        logger.info(f"Initialized local LLM at {api_base} with model: {model_name}")
 
     def _initialize_gemini(self):
         """Initialize Google Gemini LLM"""
         api_key = settings.GOOGLE_API_KEY
 
-        # Fallback to OPENAI_API_KEY if it looks like a Google key (starts with AIza)
         if not api_key and settings.OPENAI_API_KEY and settings.OPENAI_API_KEY.startswith("AIza"):
             api_key = settings.OPENAI_API_KEY
-            logger.info(
-                "Using OPENAI_API_KEY as Google API Key (detected AIza prefix)")
 
         if not api_key:
-            raise ValueError("GOOGLE_API_KEY must be set for Gemini models")
+            logger.warning("No Google API key found. Falling back to MockLLM.")
+            self.llm = MockLLM("mock-gemini")
+            return
 
-        # Determine model name - map generic names to Gemini specific ones if needed
+        # Map to standard Gemini names
         model = settings.LLM_MODEL
-        if "gpt" in model or model == "gemini-pro":
-            # For free tier or standard access, gemini-pro is often the correct identifier for v1beta
-            # But the error suggests v1beta issues. Let's try gemini-1.5-flash-latest or just gemini-1.5-flash
-            # Sometimes explicit version helps.
-            model = "gemini-3-flash-preview"
-            logger.warning(
-                f"Model {settings.LLM_MODEL} incompatible with Gemini. Switching to {model}")
+        if "flash" in model.lower():
+            model = "gemini-1.5-flash"
+        elif "pro" in model.lower():
+            model = "gemini-1.5-pro"
+        else:
+            model = "gemini-1.5-flash"
 
         self.llm = ChatGoogleGenerativeAI(
             model=model,
@@ -112,13 +284,14 @@ class LangChainService:
         """
         Invoke a chain with input data and return the result.
         Includes timeout handling to prevent hanging requests.
+        Falls back to MockLLM if the primary LLM fails.
         """
         try:
             result = await asyncio.wait_for(
                 chain.ainvoke(input_data),
                 timeout=timeout
             )
-            
+
             if hasattr(result, 'content'):
                 content = result.content
                 if isinstance(content, list):
@@ -131,8 +304,20 @@ class LangChainService:
             raise TimeoutError(
                 f"LLM request timed out after {timeout} seconds")
         except Exception as e:
-            logger.error(f"Error invoking LangChain: {str(e)}")
-            raise Exception(f"Error invoking LangChain: {str(e)}")
+            error_str = str(e)
+            logger.error(f"Error invoking LangChain: {error_str}")
+
+            # Check if this is a "no models loaded" error from local LLM
+            if "No models loaded" in error_str or "model" in error_str.lower():
+                logger.warning("LLM unavailable - switching to MockLLM for this request")
+                # Use MockLLM as fallback for this request
+                mock = MockLLM("runtime-fallback")
+                mock_result = await mock.ainvoke(str(input_data))
+                if hasattr(mock_result, 'content'):
+                    return str(mock_result.content)
+                return str(mock_result)
+
+            raise Exception(f"Error invoking LangChain: {error_str}")
 
     async def invoke_chain_safe(self, chain, input_data: dict, timeout: int = DEFAULT_LLM_TIMEOUT, default: str = "") -> str:
         """

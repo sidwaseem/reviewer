@@ -14,6 +14,23 @@ interface ChatMessageProps {
   candidates?: CandidateSuggestion[];
 }
 
+function formatTimestamp(dateValue: string | Date | undefined | null): string {
+  if (!dateValue) {
+    return 'just now';
+  }
+
+  try {
+    const date = new Date(dateValue);
+    // Check if date is valid
+    if (isNaN(date.getTime())) {
+      return 'just now';
+    }
+    return formatDistanceToNow(date, { addSuffix: true });
+  } catch {
+    return 'just now';
+  }
+}
+
 export function ChatMessage({ message, agentType, jobs, candidates }: ChatMessageProps) {
   const isUser = message.role === 'USER';
   const isSystem = message.role === 'SYSTEM';
@@ -55,7 +72,7 @@ export function ChatMessage({ message, agentType, jobs, candidates }: ChatMessag
 
         {/* Timestamp */}
         <span className="text-xs text-gray-500 mt-1">
-          {formatDistanceToNow(new Date(message.createdAt), { addSuffix: true })}
+          {formatTimestamp(message.createdAt)}
         </span>
 
         {/* Job suggestions */}

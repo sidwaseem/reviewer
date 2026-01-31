@@ -26,6 +26,8 @@ class Intent(str, Enum):
     CANDIDATE_SEARCH = "candidate_search"  # For Jill
     OUTREACH = "outreach"  # For Jill
     SCREENING = "screening"  # For Jill
+    COMPANY_RESEARCH = "company_research"
+    NEGOTIATION_PRACTICE = "negotiation_practice"
     GENERAL = "general"
 
 
@@ -69,6 +71,8 @@ Classify the user's intent from their message into one of these categories:
 - candidate_search: (Recruiter) Looking for candidates, talent search
 - outreach: (Recruiter) Generating or sending messages to candidates
 - screening: (Recruiter) Evaluating or screening candidates
+- company_research: Questions about a specific company, its culture, or interview process
+- negotiation_practice: Role-playing salary or offer negotiations
 - general: General conversation, greetings, unclear intent
 
 Previous conversation context:
