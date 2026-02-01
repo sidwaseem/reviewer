@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { MoreVertical, Pencil, Trash2, Eye, Star, Globe } from "lucide-react";
+import { MoreVertical, Pencil, Trash2, Eye, Star, Globe, RefreshCw, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import CVEditModal from "./CVEditModal";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
@@ -21,8 +21,31 @@ export default function CVListActions({ cv }: CVListActionsProps) {
   const [showMenu, setShowMenu] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+
+  const handleReanalyze = async () => {
+    setAnalyzing(true);
+    setShowMenu(false);
+    try {
+      const response = await fetch("/api/cv/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cvId: cv.id, forceRefresh: true }),
+      });
+
+      if (response.ok) {
+        router.refresh();
+      } else {
+        console.error("Re-analysis failed");
+      }
+    } catch (error) {
+      console.error("Re-analysis failed:", error);
+    } finally {
+      setAnalyzing(false);
+    }
+  };
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -95,6 +118,23 @@ export default function CVListActions({ cv }: CVListActionsProps) {
               >
                 <Pencil className="mr-3 h-4 w-4" />
                 Edit CV
+              </button>
+
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  handleReanalyze();
+                }}
+                disabled={analyzing}
+                className="flex w-full items-center px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50"
+              >
+                {analyzing ? (
+                  <Loader2 className="mr-3 h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="mr-3 h-4 w-4" />
+                )}
+                {analyzing ? "Analyzing..." : "Re-analyze"}
               </button>
 
               <div className="border-t border-gray-100 dark:border-gray-700" />

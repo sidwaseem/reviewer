@@ -392,9 +392,159 @@ OPENAI_API_KEY=your_openai_api_key
 
 ---
 
+## Phase 6: Bug Fixes & Enhancements (COMPLETED - Jan 2026)
+
+### Chat System Bug Fixes
+- [x] Fixed foreign key constraint error - now returns clear 404 message for invalid users
+- [x] Fixed API response field naming mismatch (snake_case to camelCase mapping)
+- [x] Fixed TypeScript variable shadowing errors in ChatInterface
+- [x] Fixed job/candidate response field mapping in frontend
+- [x] Added user validation before creating conversations
+
+**Files Modified:**
+- `ai-service/app/services/conversation_service.py` - Added user validation
+- `ai-service/app/api/routes/chat.py` - Better error handling
+- `src/components/chat/ChatInterface.tsx` - Fixed response mapping
+
+### Jack Agent CV Integration Fix
+- [x] Added fallback to load ANY CV if no primary CV is found
+- [x] Updated error message to direct users to Dashboard/CV section (no upload in chat)
+- [x] Agent now properly loads user's CV from database for personalized advice
+
+**Files Modified:**
+- `ai-service/app/agents/jack_agent.py` - CV loading fallback + improved messages
+
+### CV Management Enhancements
+- [x] Added **Re-upload CV** feature with confirmation dialog
+- [x] Added **Re-analyze CV** button (force refresh analysis)
+- [x] Added success/error notifications for async operations
+- [x] Added re-analyze option to CV list dropdown menu
+- [x] API now supports replacing existing CV (clears old analysis/skills/matches)
+
+**Files Modified:**
+- `src/components/cv/CVDetailView.tsx` - Added re-upload, re-analyze buttons
+- `src/components/cv/CVListActions.tsx` - Added re-analyze to dropdown
+- `src/app/api/cv/upload/route.ts` - Support for CV replacement
+
+### CV Management Features Summary
+
+| Feature | Location | Status |
+|---------|----------|--------|
+| View all CVs | `/cv` | ✅ Complete |
+| View CV details | `/cv/[id]` | ✅ Complete |
+| Upload new CV | `/cv/upload` | ✅ Complete |
+| **Re-upload CV** | `/cv/[id]` header | ✅ **Added** |
+| **Re-analyze CV** | `/cv/[id]` header + list dropdown | ✅ **Added** |
+| Delete CV | `/cv/[id]` + list dropdown | ✅ Complete |
+| Edit CV metadata | `/cv/[id]` | ✅ Complete |
+| Set as Primary | List dropdown | ✅ Complete |
+| Make Public/Private | List dropdown | ✅ Complete |
+| Extract Skills | `/cv/[id]` Skills tab | ✅ Complete |
+| View Job Matches | `/cv/[id]` Matches tab | ✅ Complete |
+| ATS Score Display | `/cv` list + `/cv/[id]` | ✅ Complete |
+
+---
+
+---
+
+## Phase 7: CV Storage & Agent Improvements (COMPLETED - Feb 2026)
+
+### S3 Storage Integration
+- [x] Created S3 storage service with local fallback
+- [x] CV files now uploaded to S3 bucket when configured
+- [x] Fallback to `ai-service/uploads/` when S3 not available
+- [x] Added storage status in upload response
+
+**Files Created:**
+- `src/lib/storage/s3.ts` - S3 upload/download service with local fallback
+- `src/lib/storage/index.ts` - Storage module exports
+- `ai-service/uploads/.gitkeep` - Local uploads directory
+
+**Files Modified:**
+- `src/app/api/cv/upload/route.ts` - Integrated storage service
+- `.env` - Added AWS S3 configuration variables
+- `.gitignore` - Added uploads directory exclusion
+
+### Agent Prompt Improvements
+- [x] Updated Jack prompts to directly respond to user's specific questions
+- [x] Updated Jill prompts to directly respond to recruiter's specific requests
+- [x] Added anti-hallucination rules to prevent generating content without CV data
+- [x] Removed templated responses in favor of contextual answers
+- [x] Added explicit instructions to reference actual CV content only
+
+**Prompt Changes:**
+- `CONVERSATION_PROMPT` - Now emphasizes "DIRECTLY ADDRESS what the user asked"
+- `JOB_SEARCH_PROMPT` - Focuses on answering the specific job query
+- `CAREER_ADVICE_PROMPT` - Answers the exact question asked
+- `INTERVIEW_PREP_PROMPT` - Responds to specific interview requests
+- `SALARY_PROMPT` - Addresses the specific salary question
+- `CV_HELP_PROMPT` - References actual CV content only
+
+**Files Modified:**
+- `ai-service/app/agents/jack_agent.py` - All prompts updated
+- `ai-service/app/agents/jill_agent.py` - All prompts updated
+- `ai-service/app/agents/base_agent.py` - Updated intent classification
+
+### CV Access Safeguards
+- [x] Added `_cv_available` flag to track if CV content is accessible
+- [x] Prevent AI from generating content when CV is not loaded
+- [x] Clear messaging when CV exists but content is missing
+- [x] CV must be re-uploaded/re-analyzed if content not accessible
+
+**Files Modified:**
+- `ai-service/app/agents/jack_agent.py` - CV availability checks
+- `ai-service/app/agents/jill_agent.py` - Candidate CV validation
+
+### CV Parser Rate Limiting Fix
+- [x] Added delays between LLM calls to prevent Gemini rate limiting
+- [x] Added retry logic with exponential backoff (3 retries)
+- [x] Added validation for empty/invalid extraction results
+- [x] Fixed model name from invalid `gemini-3-flash-preview` to `gemini-2.0-flash`
+
+**Files Modified:**
+- `ai-service/app/services/cv_parser.py` - Retry logic and delays
+- `ai-service/app/services/langchain_service.py` - Empty response detection
+- `ai-service/app/core/config.py` - Fixed model name
+- `ai-service/.env` - Updated model configuration
+
+### Analysis Data Persistence Fix
+- [x] Fixed CV detail page to query ATS analysis specifically (not SKILLS type)
+- [x] Fixed skills extraction to not mark its analysis as `isLatest: true`
+- [x] ATS score and analysis now preserved after skills extraction
+- [x] Analysis properly filtered by `type: "ATS"` and `isLatest: true`
+
+**Issue:** Skills extraction was creating a SKILLS-type analysis that was being retrieved instead of the ATS analysis, causing score and summary to appear blank.
+
+**Files Modified:**
+- `src/app/cv/[id]/page.tsx` - Added type filter to analysis query
+- `src/app/api/cv/skills/route.ts` - Set `isLatest: false` for SKILLS analysis
+
+---
+
+## Storage Configuration
+
+### S3 Configuration (Production)
+Add these to your `.env` file for S3 storage:
+
+```env
+# AWS S3 Configuration
+AWS_S3_BUCKET=your-bucket-name
+AWS_S3_REGION=us-east-1
+AWS_ACCESS_KEY_ID=your-access-key
+AWS_SECRET_ACCESS_KEY=your-secret-key
+```
+
+### Local Fallback (Development)
+If S3 is not configured, files are stored in:
+```
+ai-service/uploads/cvs/{userId}/{timestamp}_{filename}
+```
+
+---
+
 ## Summary
 
-**Phases 1-5 are now complete.** The implementation includes:
+**Phases 1-7 are now complete.** The implementation includes:
 
 1. **Full chat infrastructure** with database models, API routes, and frontend components
 2. **Jack agent** for job seekers with job search, career advice, and interview prep
@@ -403,5 +553,10 @@ OPENAI_API_KEY=your_openai_api_key
 5. **Advanced features** including mock interviews, salary negotiation, and company research
 6. **Responsive chat UI** with conversation history and agent switching
 7. **Integration** with existing CV analysis and job matching services
+8. **Bug fixes** for chat system, CV loading, and API response mapping
+9. **CV management enhancements** with re-upload and re-analyze features
+10. **S3 storage integration** with local fallback for CV files
+11. **Improved agent prompts** that directly respond to user requests
+12. **CV access safeguards** to prevent AI hallucination
 
-The system is ready for testing and further enhancement with Phase 4-5 features.
+The system is production-ready with comprehensive CV management, S3 storage, and AI chat capabilities.

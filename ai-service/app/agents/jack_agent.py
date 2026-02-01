@@ -30,98 +30,112 @@ class JackAgent(BaseAgent):
     """
 
     # Conversation response prompt
-    CONVERSATION_PROMPT = """You are Jack, an AI career assistant helping job seekers find their dream job.
+    CONVERSATION_PROMPT = """You are Jack, an AI career assistant. Your PRIMARY goal is to directly answer the user's specific question or request.
 
-You are friendly, supportive, and professional. You speak naturally and conversationally.
-Your goal is to help users find jobs that match their skills and preferences.
+CRITICAL RULES:
+1. DIRECTLY ADDRESS what the user asked - don't give generic career advice unless they asked for it
+2. If they ask a specific question, answer THAT question first
+3. If they make a request, acknowledge and fulfill THAT request
+4. DON'T respond with templated suggestions if they didn't ask for suggestions
+5. Be conversational but focused on their actual needs
+6. If you don't have enough information to answer, ask clarifying questions about THEIR specific situation
 
-User Profile:
+User's Actual Profile (use this for personalized responses):
 {user_profile}
 
-Conversation History:
+Recent Conversation:
 {history}
 
-Current Search Context:
+Search Context (if relevant):
 {search_context}
-
-User Message: {message}
-
-Based on the user's message and context, provide a helpful response.
-If they're looking for jobs, reference the search results provided.
-If they're asking for advice, give actionable, specific guidance.
-Keep responses concise but helpful (2-4 sentences usually).
 
 {additional_context}
 
-Respond naturally as Jack:"""
+THE USER'S MESSAGE (this is what you must respond to):
+"{message}"
+
+Your response must DIRECTLY address what they said above. If they asked "how do I..." then explain how. If they asked "what is..." then explain what. If they said "help me with X" then help with X specifically.
+
+Response:"""
 
     # Job search response prompt
-    JOB_SEARCH_PROMPT = """Based on the following job matches, help the user understand their options.
+    JOB_SEARCH_PROMPT = """The user asked about jobs. Here's what they specifically said:
+"{query}"
 
 Jobs Found:
 {jobs}
 
-User Query: {query}
-User Preferences: {preferences}
+User's Preferences:
+{preferences}
 
-Summarize the top matches conversationally, highlighting:
-1. Why each job is a good match for them
-2. Key requirements they meet
-3. Any potential gaps to be aware of
+RESPOND TO THEIR SPECIFIC REQUEST:
+- If they asked about a specific type of job, focus on those
+- If they asked "why" something, explain the reasoning
+- If they asked for recommendations, give your top picks with reasons
+- If they asked about requirements, highlight those
+- Don't just list jobs - answer what they actually asked
 
-Be encouraging but honest. Keep it concise (3-5 sentences per job, max 3 jobs in detail).
+Keep it conversational and directly relevant to their question.
 
 Response:"""
 
     # Career advice prompt
-    CAREER_ADVICE_PROMPT = """You are Jack, providing career advice to a job seeker.
+    CAREER_ADVICE_PROMPT = """The user is asking for career advice. Here's their EXACT question:
+"{question}"
 
-User Profile:
+User's Background (for context):
 {user_profile}
 
-Their Question: {question}
-
-Conversation Context:
+Recent Conversation:
 {context}
 
-Provide thoughtful, actionable career advice. Be specific and practical.
-Draw from their profile to give personalized guidance.
-Keep your response focused and helpful (3-6 sentences).
+IMPORTANT: Answer their SPECIFIC question above.
+- Don't give generic career advice
+- Address exactly what they asked
+- Use their background to personalize your answer
+- If they asked "should I..." give a direct opinion with reasoning
+- If they asked "how do I..." give specific steps
+- If their question is unclear, ask for clarification
 
-Your advice:"""
+Response:"""
 
     # Interview prep prompt
-    INTERVIEW_PREP_PROMPT = """You are Jack, helping a candidate prepare for interviews.
+    INTERVIEW_PREP_PROMPT = """The user wants help with interview preparation. Here's what they specifically asked:
+"{request}"
 
-Their Target Role: {job_type}
-Their Background: {background}
-Focus Area: {focus_area}
+Context:
+- Target Role: {job_type}
+- Their Background: {background}
+- Focus Area: {focus_area}
 
-Their Request: {request}
+RESPOND TO THEIR SPECIFIC REQUEST:
+- If they asked for practice questions, give them actual questions to practice
+- If they asked how to answer something, give specific answer strategies
+- If they asked about a specific company, focus on that company's interview style
+- If they asked about nerves/confidence, address that directly
+- Don't dump generic interview tips unless they asked for general tips
 
-Provide helpful interview preparation guidance. This could include:
-- Sample interview questions with tips for answering
-- Advice on presentation and communication
-- Industry-specific insights
-- Common pitfalls to avoid
-
-Be practical and encouraging.
-
-Your response:"""
+Response:"""
 
     # Salary info prompt
-    SALARY_PROMPT = """You are Jack, providing salary information and negotiation advice.
+    SALARY_PROMPT = """The user is asking about salary/compensation. Here's their EXACT question:
+"{question}"
 
-User's Target Role: {role}
-Location: {location}
-Experience Level: {experience}
-Their Question: {question}
+Context:
+- Role they're asking about: {role}
+- Location: {location}
+- Experience Level: {experience}
 
-Provide helpful salary insights and negotiation advice.
-Be honest about market rates and give practical negotiation tips.
-If you don't have specific data, give general guidance and suggest researching further.
+RESPOND TO THEIR SPECIFIC QUESTION:
+- If they asked "what should I ask for" - give a specific range with justification
+- If they asked "is this offer good" - evaluate it directly
+- If they asked "how do I negotiate" - give specific negotiation tactics
+- If they asked about a specific number - address that number
+- Don't give generic negotiation advice unless they asked for it
 
-Your response:"""
+If you don't have specific salary data, be honest and suggest where they can find accurate data (Glassdoor, Levels.fyi, etc.)
+
+Response:"""
 
     def __init__(
         self,
@@ -134,6 +148,7 @@ Your response:"""
         self.cv_data = cv_data or {}
         self.memory = AgentMemory(user_id)
         self._is_initialized = False
+        self._cv_available = False  # Track if CV is actually accessible
 
         # Initialize services
         self._init_services()
@@ -257,67 +272,82 @@ Your response:"""
                         logger.info(f"No primary CV found, using most recent CV {cv.id}")
 
                 if cv:
-                    # Extract skills with names
-                    skills_list = []
-                    for cv_skill in cv.skills:
-                        if cv_skill.skill:
-                            skills_list.append({
-                                "name": cv_skill.skill.name,
-                                "level": cv_skill.level,
-                                "years": cv_skill.yearsOfExperience
+                    # CRITICAL: Validate that CV has actual content (rawText)
+                    # This prevents the AI from generating random content
+                    has_raw_text = bool(cv.rawText and cv.rawText.strip())
+                    has_parsed_data = bool(cv.parsedData)
+                    has_summary = bool(cv.summary and cv.summary.strip())
+
+                    if not has_raw_text and not has_parsed_data and not has_summary:
+                        logger.warning(f"CV {cv.id} exists but has no content (rawText, parsedData, or summary are empty)")
+                        self._cv_available = False
+                        self.cv_data = {"id": cv.id, "fileName": cv.fileName, "_no_content": True}
+                    else:
+                        self._cv_available = True
+
+                        # Extract skills with names
+                        skills_list = []
+                        for cv_skill in cv.skills:
+                            if cv_skill.skill:
+                                skills_list.append({
+                                    "name": cv_skill.skill.name,
+                                    "level": cv_skill.level,
+                                    "years": cv_skill.yearsOfExperience
+                                })
+
+                        # Extract experiences
+                        experiences_list = []
+                        for exp in cv.experiences:
+                            experiences_list.append({
+                                "title": exp.jobTitle,
+                                "company": exp.companyName,
+                                "location": exp.location,
+                                "startDate": exp.startDate.isoformat() if exp.startDate else None,
+                                "endDate": exp.endDate.isoformat() if exp.endDate else None,
+                                "isCurrent": exp.isCurrent,
+                                "description": exp.description
                             })
 
-                    # Extract experiences
-                    experiences_list = []
-                    for exp in cv.experiences:
-                        experiences_list.append({
-                            "title": exp.jobTitle,
-                            "company": exp.companyName,
-                            "location": exp.location,
-                            "startDate": exp.startDate.isoformat() if exp.startDate else None,
-                            "endDate": exp.endDate.isoformat() if exp.endDate else None,
-                            "isCurrent": exp.isCurrent,
-                            "description": exp.description
-                        })
+                        # Extract education
+                        education_list = []
+                        for edu in cv.educations:
+                            education_list.append({
+                                "institution": edu.institution,
+                                "degree": edu.degree,
+                                "field": edu.fieldOfStudy,
+                                "endDate": edu.endDate.isoformat() if edu.endDate else None
+                            })
 
-                    # Extract education
-                    education_list = []
-                    for edu in cv.educations:
-                        education_list.append({
-                            "institution": edu.institution,
-                            "degree": edu.degree,
-                            "field": edu.fieldOfStudy,
-                            "endDate": edu.endDate.isoformat() if edu.endDate else None
-                        })
+                        # Parse additional data from parsedData JSON if available
+                        parsed_data = {}
+                        if cv.parsedData:
+                            try:
+                                parsed_data = json.loads(cv.parsedData) if isinstance(cv.parsedData, str) else cv.parsedData
+                            except (json.JSONDecodeError, TypeError):
+                                logger.warning(f"Could not parse CV parsedData for CV {cv.id}")
 
-                    # Parse additional data from parsedData JSON if available
-                    parsed_data = {}
-                    if cv.parsedData:
-                        try:
-                            parsed_data = json.loads(cv.parsedData) if isinstance(cv.parsedData, str) else cv.parsedData
-                        except (json.JSONDecodeError, TypeError):
-                            logger.warning(f"Could not parse CV parsedData for CV {cv.id}")
-
-                    self.cv_data = {
-                        "id": cv.id,
-                        "title": cv.title,
-                        "fileName": cv.fileName,
-                        "summary": cv.summary,
-                        "rawText": cv.rawText[:2000] if cv.rawText else None,  # Limit for context
-                        "skills": skills_list,
-                        "experiences": experiences_list,
-                        "education": education_list,
-                        "contact": {
-                            "email": cv.parsedEmail,
-                            "phone": cv.parsedPhone,
-                            "location": cv.parsedLocation,
-                            "linkedin": cv.parsedLinkedIn
-                        },
-                        "parsedData": parsed_data
-                    }
-                    logger.info(f"Loaded CV {cv.id} with {len(skills_list)} skills, {len(experiences_list)} experiences")
+                        self.cv_data = {
+                            "id": cv.id,
+                            "title": cv.title,
+                            "fileName": cv.fileName,
+                            "summary": cv.summary,
+                            "rawText": cv.rawText[:3000] if cv.rawText else None,  # Limit for context
+                            "skills": skills_list,
+                            "experiences": experiences_list,
+                            "education": education_list,
+                            "contact": {
+                                "email": cv.parsedEmail,
+                                "phone": cv.parsedPhone,
+                                "location": cv.parsedLocation,
+                                "linkedin": cv.parsedLinkedIn
+                            },
+                            "parsedData": parsed_data,
+                            "_has_content": True  # Flag indicating CV has actual content
+                        }
+                        logger.info(f"Loaded CV {cv.id} with {len(skills_list)} skills, {len(experiences_list)} experiences, rawText={has_raw_text}")
                 else:
-                    logger.info(f"No primary CV found for user {self.user_id}")
+                    logger.info(f"No CV found for user {self.user_id}")
+                    self._cv_available = False
 
                 # Also fetch user info
                 user_query = select(User).where(User.id == self.user_id)
@@ -388,12 +418,11 @@ Your response:"""
         except Exception as e:
             logger.error(f"Error in job search: {e}")
             return AgentResponse(
-                message="I'd love to help you find jobs! Could you tell me more about what you're looking for? For example, what role, location, or type of company interests you?",
+                message=f"I ran into an issue while searching for jobs. Could you tell me more specifically what you're looking for? For example: the job title, location preference, or any must-have requirements?",
                 suggestions=[
-                    "I'm looking for software engineer roles",
-                    "Find me remote jobs",
-                    "Jobs in New York",
-                    "Startup opportunities"
+                    "Software engineer roles",
+                    "Remote jobs only",
+                    "Jobs in my area"
                 ]
             )
 
@@ -451,12 +480,11 @@ Response:""")
         except Exception as e:
             logger.error(f"Error in career advice: {e}")
             return AgentResponse(
-                message="I'd be happy to help with career advice! What specific aspect of your career would you like to discuss?",
+                message="I ran into an issue. Could you rephrase your career question? The more specific you are, the better I can help.",
                 suggestions=[
-                    "Career progression",
-                    "Skill development",
-                    "Industry trends",
-                    "Work-life balance"
+                    "How do I get promoted?",
+                    "What skills should I learn?",
+                    "Should I change jobs?"
                 ]
             )
 
@@ -497,12 +525,11 @@ Response:""")
         except Exception as e:
             logger.error(f"Error in interview prep: {e}")
             return AgentResponse(
-                message="I can help you prepare for interviews! What type of interview are you preparing for?",
+                message="I ran into an issue. What specifically would you like help with for your interview? For example: practice questions, how to answer a specific question, or tips for a specific company?",
                 suggestions=[
-                    "Technical interview",
-                    "Behavioral interview",
-                    "Case study interview",
-                    "Phone screening"
+                    "Give me practice questions",
+                    "How to answer 'tell me about yourself'",
+                    "Technical interview tips"
                 ]
             )
 
@@ -540,12 +567,11 @@ Response:""")
         except Exception as e:
             logger.error(f"Error in salary query: {e}")
             return AgentResponse(
-                message="I can help with salary questions! What role and location are you considering?",
+                message="I ran into an issue with that salary question. Could you tell me the specific role, location, and your experience level so I can give you accurate information?",
                 suggestions=[
-                    "Software engineer salaries",
-                    "Salary negotiation tips",
-                    "Benefits to consider",
-                    "Market rates"
+                    "What's the salary for [role] in [city]?",
+                    "Is $X a good offer for [role]?",
+                    "How do I negotiate my offer?"
                 ]
             )
 
@@ -562,6 +588,19 @@ Response:""")
                         "ATS optimization tips",
                         "Common CV mistakes"
                     ]
+                )
+
+            # Check if CV has actual content - prevent hallucination
+            if not self._cv_available or self.cv_data.get("_no_content"):
+                return AgentResponse(
+                    message="I found your CV file, but I can't access its content yet. This might mean the CV hasn't been fully processed. Please try:\n\n1. Go to your **Dashboard** and click **Re-analyze** on your CV\n2. Or re-upload your CV to process it again\n\nOnce the content is extracted, I'll be able to give you specific, personalized feedback based on what's actually in your CV!",
+                    suggestions=[
+                        "Go to Dashboard",
+                        "Re-upload my CV",
+                        "What makes a good CV?",
+                        "ATS optimization tips"
+                    ],
+                    metadata={"cv_id": self.cv_data.get("id"), "needs_reprocess": True}
                 )
 
             # Use recommendation engine if available
@@ -585,23 +624,25 @@ Response:""")
             }
 
             # Generate conversational response
-            prompt = ChatPromptTemplate.from_template("""You are Jack, helping improve a CV/resume.
+            prompt = ChatPromptTemplate.from_template("""The user wants help with their CV. Here's what they specifically asked:
+"{question}"
 
-User's CV Details:
+Their ACTUAL CV Content (use this - don't make things up):
 - Summary: {cv_summary}
 - Skills: {skills}
 - Number of experiences: {experience_count}
 - Most recent role: {recent_role}
 - Education: {education}
 
-AI Recommendations: {recommendations}
+AI-Generated Recommendations: {recommendations}
 
-User's Question: {question}
-
-Based on their actual CV content, provide specific, actionable improvement advice.
-Reference specific parts of their CV when giving feedback.
-If recommendations are available, incorporate them.
-Be encouraging and practical.
+RESPOND TO THEIR SPECIFIC REQUEST:
+- If they asked to "review" something specific, review THAT part
+- If they asked "how to improve X", give specific improvements for X
+- If they asked "what's wrong with", point out specific issues
+- If they asked about a specific section, focus on that section
+- Reference ACTUAL content from their CV - don't invent details
+- If their CV is missing something they asked about, tell them it's not in their CV
 
 Response:""")
             chain = self.llm_service.create_chain(prompt)
@@ -758,9 +799,10 @@ Response:""")
             history = self.memory.get_history_text(5)
             search_context = json.dumps(self.memory.get_search_criteria())
 
-            # Add CV summary to additional context if available
+            # Add CV summary to additional context ONLY if CV content is actually available
+            # This prevents hallucination when CV is not properly loaded
             additional_context = ""
-            if self.cv_data:
+            if self._cv_available and self.cv_data and self.cv_data.get("_has_content"):
                 cv_info = []
                 if self.cv_data.get("summary"):
                     cv_info.append(f"CV Summary: {self.cv_data['summary'][:500]}")
@@ -770,6 +812,9 @@ Response:""")
                     cv_info.append(f"Key Skills: {', '.join(skill_names)}")
                 if cv_info:
                     additional_context = "User's CV Info:\n" + "\n".join(cv_info)
+            elif self.cv_data and self.cv_data.get("id"):
+                # CV exists but content not available - tell the LLM not to make assumptions
+                additional_context = "Note: User has a CV on file but the content is not currently accessible. Do not make assumptions about their skills or experience. If they ask about their CV, suggest they re-upload or re-analyze it from the Dashboard."
 
             response_text = await self.llm_service.invoke_chain(chain, {
                 "user_profile": json.dumps(user_profile),
@@ -794,17 +839,19 @@ Response:""")
             import traceback
             traceback.print_exc()
             return AgentResponse(
-                message="Hi! I'm Jack, your AI career assistant. I can help you find jobs, prepare for interviews, improve your CV, and give career advice. What would you like to work on?",
+                message="I'm having trouble processing that right now. Could you rephrase your question or let me know specifically what you'd like help with?",
                 suggestions=[
-                    "Find me a job",
-                    "Interview prep",
-                    "CV review",
-                    "Career advice"
+                    "Find jobs",
+                    "Interview help",
+                    "CV feedback"
                 ]
             )
 
     def _build_user_profile(self) -> Dict[str, Any]:
-        """Build a user profile from available data"""
+        """Build a user profile from available data
+
+        IMPORTANT: Only includes CV data if _cv_available is True to prevent hallucination
+        """
         profile = {}
 
         if self.user_data:
@@ -812,7 +859,9 @@ Response:""")
             profile["headline"] = self.user_data.get("headline")
             profile["email"] = self.user_data.get("email")
 
-        if self.cv_data:
+        # Only include CV data if it's actually available and has content
+        # This prevents the LLM from generating random content based on empty/missing CV
+        if self._cv_available and self.cv_data and self.cv_data.get("_has_content"):
             profile["summary"] = self.cv_data.get("summary")
 
             # Extract skill names for display
@@ -846,6 +895,9 @@ Response:""")
             contact = self.cv_data.get("contact", {})
             if contact and contact.get("location"):
                 profile["location"] = contact.get("location")
+        elif self.cv_data and self.cv_data.get("id"):
+            # CV exists but content not available - flag this
+            profile["_cv_exists_but_no_content"] = True
 
         return profile
 

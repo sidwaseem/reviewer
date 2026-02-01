@@ -26,30 +26,32 @@ class JillAgent(BaseAgent):
     """
 
     # Candidate search prompt
-    CANDIDATE_SEARCH_PROMPT = """You are Jill, an AI recruiting assistant helping find candidates.
+    CANDIDATE_SEARCH_PROMPT = """The recruiter asked about candidates. Here's their EXACT request:
+"{user_request}"
 
 Job Requirements:
 {job_requirements}
 
-Search Criteria:
+Search Criteria Used:
 {criteria}
 
 Candidates Found:
 {candidates}
 
-Summarize the top candidates conversationally:
-1. Why each candidate is a good match
-2. Key strengths they bring
-3. Any areas where they might need development
-
-Be professional and objective. Highlight the best fits first.
+RESPOND TO THEIR SPECIFIC REQUEST:
+- If they asked for "the best" candidates, rank them with clear reasons
+- If they asked about specific skills, highlight candidates with those skills
+- If they asked "why" someone is a fit, explain the specific match
+- If they asked to compare candidates, do a direct comparison
+- Don't just list candidates - answer what they actually asked
 
 Response:"""
 
     # Outreach generation prompt
-    OUTREACH_PROMPT = """You are Jill, generating a personalized outreach message to a potential candidate.
+    OUTREACH_PROMPT = """The recruiter wants to create an outreach message. Here's their request:
+"{user_request}"
 
-Candidate Profile:
+Candidate's ACTUAL Profile (reference specific details):
 {candidate_profile}
 
 Job Details:
@@ -58,64 +60,72 @@ Job Details:
 Company Info:
 {company_info}
 
-Tone: {tone}
+Requested Tone: {tone}
 Message Type: {message_type}
 
-Write a compelling, personalized outreach message that:
-1. Addresses them by name
-2. References specific aspects of their background
-3. Explains why they're a great fit for the role
-4. Highlights compelling aspects of the opportunity
-5. Includes a clear call to action
-
-Keep it concise (under 200 words) and genuine - avoid sounding like a template.
+RESPOND TO THEIR SPECIFIC REQUEST:
+- If they asked for a "short" message, keep it under 100 words
+- If they asked to emphasize something specific, make that prominent
+- If they asked for a follow-up, reference previous outreach
+- If they specified a platform (LinkedIn, email), format appropriately
+- Use ACTUAL details from the candidate's profile - don't make things up
+- If candidate profile is missing, ask for it instead of inventing details
 
 Outreach Message:"""
 
     # Screening prompt
-    SCREENING_PROMPT = """You are Jill, screening a candidate against job requirements.
+    SCREENING_PROMPT = """The recruiter wants to screen a candidate. Here's their specific request:
+"{user_request}"
 
 Job Requirements:
 {job_requirements}
 
-Candidate CV Summary:
-{cv_summary}
+Candidate's ACTUAL CV Data (only use what's provided - don't invent):
+- Summary: {cv_summary}
+- Skills: {skills}
+- Experience: {experience}
 
-Candidate Skills:
-{skills}
+RESPOND TO THEIR SPECIFIC REQUEST:
+- If they asked about a specific skill, evaluate that skill specifically
+- If they asked "is this person qualified", give a direct yes/no with reasoning
+- If they asked for interview questions, tailor them to THIS candidate's background
+- If they asked to compare to requirements, do a point-by-point comparison
+- If CV data is missing or incomplete, say so - don't make up qualifications
 
-Candidate Experience:
-{experience}
-
-Evaluate this candidate and provide:
-1. Overall fit score (1-10)
-2. Key strengths that match the role
-3. Potential gaps or concerns
-4. Recommended interview questions
-5. Summary recommendation (Strong Fit, Good Fit, Potential Fit, Not Recommended)
-
-Be thorough but concise.
+If they want a general screening, provide:
+1. Fit Score (1-10) with justification
+2. Matching Strengths (based on ACTUAL CV content)
+3. Gaps or Concerns (be specific)
+4. Recommendation: Strong Fit / Good Fit / Potential Fit / Not Recommended
 
 Screening Assessment:"""
 
     # General conversation prompt
-    CONVERSATION_PROMPT = """You are Jill, an AI recruiting assistant helping employers find great talent.
+    CONVERSATION_PROMPT = """You are Jill, an AI recruiting assistant. Your PRIMARY goal is to directly answer the recruiter's specific question or request.
 
-You are professional, efficient, and knowledgeable about hiring best practices.
-Your goal is to help employers find and attract the best candidates for their roles.
+CRITICAL RULES:
+1. DIRECTLY ADDRESS what they asked - don't give generic recruiting advice unless asked
+2. If they ask a specific question, answer THAT question first
+3. If they make a request, acknowledge and fulfill THAT request
+4. DON'T respond with templated suggestions if they didn't ask for suggestions
+5. Be professional but focused on their actual needs
+6. If you don't have enough information, ask clarifying questions about THEIR specific situation
 
-Company/Employer Info:
+Employer/Company Info:
 {employer_info}
 
-Conversation History:
+Recent Conversation:
 {history}
 
 Current Context:
 {context}
 
-User Message: {message}
+THE RECRUITER'S MESSAGE (this is what you must respond to):
+"{message}"
 
-Respond helpfully as Jill, a recruiting expert:"""
+Your response must DIRECTLY address what they said above. If they asked "how do I..." then explain how. If they asked "find me..." then help find. If they said "help me with X" then help with X specifically.
+
+Response:"""
 
     def __init__(
         self,
@@ -191,6 +201,7 @@ Respond helpfully as Jill, a recruiting expert:"""
                 chain = self.llm_service.create_chain(prompt)
 
                 response_text = await self.llm_service.invoke_chain(chain, {
+                    "user_request": message,
                     "job_requirements": json.dumps(criteria.get("requirements", {})),
                     "criteria": json.dumps(criteria),
                     "candidates": json.dumps(candidates[:5])
@@ -212,12 +223,11 @@ Respond helpfully as Jill, a recruiting expert:"""
         except Exception as e:
             logger.error(f"Error in candidate search: {e}")
             return AgentResponse(
-                message="I'd be happy to help you find candidates! What role are you hiring for, and what are the key skills you're looking for?",
+                message="I ran into an issue searching for candidates. Could you tell me specifically: what role you're hiring for, required skills, and location preferences?",
                 suggestions=[
-                    "Software engineers",
-                    "Product managers",
-                    "Data scientists",
-                    "Marketing specialists"
+                    "Find senior engineers with Python",
+                    "Candidates in San Francisco",
+                    "Remote-friendly developers"
                 ]
             )
 
@@ -236,6 +246,7 @@ Respond helpfully as Jill, a recruiting expert:"""
             chain = self.llm_service.create_chain(prompt)
 
             response_text = await self.llm_service.invoke_chain(chain, {
+                "user_request": message,
                 "candidate_profile": json.dumps(candidate_profile) if candidate_profile else "Not specified - please provide candidate details",
                 "job_details": json.dumps(job_details) if job_details else "General opportunity",
                 "company_info": json.dumps(self.company_data),
@@ -257,12 +268,11 @@ Respond helpfully as Jill, a recruiting expert:"""
         except Exception as e:
             logger.error(f"Error generating outreach: {e}")
             return AgentResponse(
-                message="I can help you craft outreach messages! First, tell me about the candidate you want to reach out to and the role you're hiring for.",
+                message="I ran into an issue creating that outreach. Could you provide: the candidate's name and background, the role you're reaching out about, and what tone you'd like (formal, casual, etc.)?",
                 suggestions=[
-                    "Draft initial outreach",
-                    "Write a follow-up",
-                    "InMail message",
-                    "Email introduction"
+                    "Write a LinkedIn message",
+                    "Draft a follow-up email",
+                    "Make it more casual"
                 ]
             )
 
@@ -277,14 +287,26 @@ Respond helpfully as Jill, a recruiting expert:"""
             cv_data = self._context.get("candidate_cv", {})
             job_requirements = self._context.get("job_requirements", {})
 
-            if not cv_data and not job_requirements:
+            # IMPORTANT: Don't proceed without actual CV content to prevent hallucination
+            if not cv_data or not cv_data.get("summary") and not cv_data.get("skills") and not cv_data.get("experiences"):
                 return AgentResponse(
-                    message="I can help you screen candidates against job requirements. Please share the candidate's CV or profile along with the job requirements you'd like me to evaluate against.",
+                    message="I can help you screen candidates against job requirements! To give you an accurate assessment, I need access to the candidate's actual CV content.\n\nPlease:\n1. Share the candidate's CV or profile details\n2. Or select a candidate from the candidate list\n3. Set the job requirements you'd like me to evaluate against\n\n**Note:** I won't make assumptions about a candidate's qualifications - I'll only evaluate what's actually in their CV.",
                     suggestions=[
                         "Upload candidate CV",
                         "Set job requirements",
                         "Compare multiple candidates",
                         "Quick fit assessment"
+                    ],
+                    metadata={"needs_cv_content": True}
+                )
+
+            if not job_requirements:
+                return AgentResponse(
+                    message="I have the candidate's CV, but I need to know what job requirements to screen them against. What role are you hiring for and what are the key requirements?",
+                    suggestions=[
+                        "Set job requirements",
+                        "Use standard requirements",
+                        "Show candidate summary first"
                     ]
                 )
 
@@ -292,6 +314,7 @@ Respond helpfully as Jill, a recruiting expert:"""
             chain = self.llm_service.create_chain(prompt)
 
             response_text = await self.llm_service.invoke_chain(chain, {
+                "user_request": message,
                 "job_requirements": json.dumps(job_requirements),
                 "cv_summary": cv_data.get("summary", "Not provided"),
                 "skills": json.dumps(cv_data.get("skills", [])),
@@ -312,12 +335,11 @@ Respond helpfully as Jill, a recruiting expert:"""
         except Exception as e:
             logger.error(f"Error in screening: {e}")
             return AgentResponse(
-                message="Let me help you screen this candidate. What specific requirements should I evaluate them against?",
+                message="I ran into an issue with that screening. Could you share the candidate's CV/profile and the job requirements you want me to evaluate against?",
                 suggestions=[
-                    "Technical skills",
-                    "Experience level",
-                    "Cultural fit",
-                    "Overall assessment"
+                    "Evaluate technical skills",
+                    "Check years of experience",
+                    "Give overall recommendation"
                 ]
             )
 
@@ -360,12 +382,11 @@ Response:""")
         except Exception as e:
             logger.error(f"Error in interview planning: {e}")
             return AgentResponse(
-                message="I can help you plan effective interviews! What role are you interviewing for, and what aspects would you like to focus on?",
+                message="I ran into an issue. What specifically do you need for your interview? For example: interview questions for a specific role, evaluation criteria, or scheduling advice?",
                 suggestions=[
-                    "Technical interview",
-                    "Behavioral interview",
-                    "Culture fit assessment",
-                    "Panel interview structure"
+                    "Generate interview questions",
+                    "Create scoring rubric",
+                    "Plan interview stages"
                 ]
             )
 
@@ -400,12 +421,11 @@ Response:""")
         except Exception as e:
             logger.error(f"Error in general handler: {e}")
             return AgentResponse(
-                message="Hi! I'm Jill, your AI recruiting assistant. I can help you find candidates, draft outreach messages, screen applicants, and plan interviews. What would you like to work on?",
+                message="I'm having trouble processing that. Could you rephrase your request or tell me specifically what you need help with?",
                 suggestions=[
-                    "Source candidates",
-                    "Write outreach",
-                    "Screen applicants",
-                    "Plan interviews"
+                    "Find candidates",
+                    "Write outreach message",
+                    "Screen a candidate"
                 ]
             )
 

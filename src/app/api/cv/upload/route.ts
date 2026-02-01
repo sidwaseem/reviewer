@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { extractText } from "@/lib/cv/parser";
 import { aiServiceClient, AIServiceError } from "@/lib/ai-service";
 import { cvCacheService, computeContentHash } from "@/lib/cache";
+import { uploadFile, getStorageStatus } from "@/lib/storage/s3";
 
 /**
  * POST endpoint to upload and parse a CV
@@ -25,6 +26,7 @@ export async function POST(request: NextRequest) {
     const file = formData.get("file") as File;
     const forceReparse = formData.get("forceReparse") === "true";
     const autoAnalyze = formData.get("autoAnalyze") !== "false"; // Default true
+    const existingCvId = formData.get("cvId") as string | null; // For re-uploading
 
     if (!file) {
       return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
@@ -66,6 +68,9 @@ export async function POST(request: NextRequest) {
 
     console.log(`[CV Upload] Cache MISS - processing file`);
 
+    // Get file buffer for storage
+    const fileBuffer = Buffer.from(await file.arrayBuffer());
+
     // Extract text from file
     const text = await extractText(file);
 
@@ -74,6 +79,15 @@ export async function POST(request: NextRequest) {
         { error: "Could not extract sufficient text from the file." },
         { status: 400 }
       );
+    }
+
+    // Upload file to S3 (with local fallback)
+    const storageResult = await uploadFile(fileBuffer, file.name, file.type, userId);
+    if (!storageResult.success) {
+      console.warn(`[CV Upload] Storage upload failed: ${storageResult.error}`);
+      // Continue anyway - we still have the text content
+    } else {
+      console.log(`[CV Upload] File stored at ${storageResult.location}: ${storageResult.key}`);
     }
 
     // Additional cache check: same text content
@@ -105,22 +119,64 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Save to Database first (with status UPLOADED)
-    const cv = await prisma.cV.create({
-      data: {
-        userId,
-        fileName: file.name,
-        fileUrl: "local-storage", // Update when implementing file storage
-        fileSize: file.size,
-        mimeType: file.type,
-        contentHash,
-        rawText: text,
-        status: "UPLOADED",
-        title: file.name.replace(/\.[^/.]+$/, ""), // Remove extension
-      },
-    });
+    // Handle re-upload (update existing CV) or create new CV
+    let cv;
+    if (existingCvId) {
+      // Verify the CV belongs to the user
+      const existingCv = await prisma.cV.findFirst({
+        where: { id: existingCvId, userId, deletedAt: null },
+      });
 
-    console.log(`[CV Upload] Saved to database - CV ID: ${cv.id}`);
+      if (!existingCv) {
+        return NextResponse.json(
+          { error: "CV not found or access denied" },
+          { status: 404 }
+        );
+      }
+
+      // Clear existing analysis, skills, and job matches for fresh re-analysis
+      await prisma.$transaction([
+        prisma.analysis.deleteMany({ where: { cvId: existingCvId } }),
+        prisma.cVSkill.deleteMany({ where: { cvId: existingCvId } }),
+        prisma.jobMatch.deleteMany({ where: { cvId: existingCvId } }),
+      ]);
+
+      // Update existing CV with new file data
+      cv = await prisma.cV.update({
+        where: { id: existingCvId },
+        data: {
+          fileName: file.name,
+          fileUrl: storageResult.success ? storageResult.url : "local-storage",
+          fileSize: file.size,
+          mimeType: file.type,
+          contentHash,
+          rawText: text,
+          status: "UPLOADED",
+          title: file.name.replace(/\.[^/.]+$/, ""),
+          parsedData: null, // Clear parsed data
+          summary: null, // Clear summary for re-generation
+        },
+      });
+
+      console.log(`[CV Upload] Updated existing CV - CV ID: ${cv.id}`);
+    } else {
+      // Create new CV
+      cv = await prisma.cV.create({
+        data: {
+          userId,
+          fileName: file.name,
+          fileUrl: storageResult.success ? storageResult.url : "local-storage",
+          fileSize: file.size,
+          mimeType: file.type,
+          contentHash,
+          rawText: text,
+          status: "UPLOADED",
+          title: file.name.replace(/\.[^/.]+$/, ""), // Remove extension
+        },
+      });
+
+      console.log(`[CV Upload] Saved new CV to database - CV ID: ${cv.id}`);
+    }
 
     // Optionally trigger analysis via Python AI Service
     let analysisResult = null;
@@ -149,6 +205,10 @@ export async function POST(request: NextRequest) {
         : null,
       fromCache: false,
       source: analysisResult ? "python-ai-service" : "local",
+      storage: {
+        location: storageResult.location,
+        url: storageResult.success ? storageResult.url : null,
+      },
       message: analysisResult
         ? "CV uploaded and analyzed successfully."
         : "CV uploaded successfully. Call /api/cv/analyze to analyze.",

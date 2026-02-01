@@ -239,24 +239,34 @@ class LangChainService:
             self.llm = MockLLM("mock-gemini")
             return
 
-        # Map to standard Gemini names
-        model = settings.LLM_MODEL
-        if "flash" in model.lower():
+        # Map to standard Gemini names - use latest stable models
+        model = settings.LLM_MODEL.lower()
+        if "2.0" in model or "2-" in model:
+            # Use Gemini 2.0 models
+            if "flash" in model:
+                model = "gemini-2.0-flash"
+            else:
+                model = "gemini-2.0-flash"
+        elif "flash" in model:
             model = "gemini-1.5-flash"
-        elif "pro" in model.lower():
+        elif "pro" in model:
             model = "gemini-1.5-pro"
         else:
             model = "gemini-1.5-flash"
 
-        self.llm = ChatGoogleGenerativeAI(
-            model=model,
-            google_api_key=api_key,
-            temperature=settings.LLM_TEMPERATURE,
-            max_output_tokens=settings.LLM_MAX_TOKENS,
-            convert_system_message_to_human=True,
-            request_timeout=DEFAULT_LLM_TIMEOUT,
-        )
-        logger.info(f"Initialized Google Gemini with model: {model}")
+        try:
+            self.llm = ChatGoogleGenerativeAI(
+                model=model,
+                google_api_key=api_key,
+                temperature=settings.LLM_TEMPERATURE,
+                max_output_tokens=settings.LLM_MAX_TOKENS,
+                convert_system_message_to_human=True,
+                request_timeout=DEFAULT_LLM_TIMEOUT,
+            )
+            logger.info(f"Initialized Google Gemini with model: {model}")
+        except Exception as e:
+            logger.error(f"Failed to initialize Gemini: {e}. Falling back to MockLLM.")
+            self.llm = MockLLM("gemini-init-failed")
 
     def _initialize_tokenizer(self):
         """Initialize tokenizer for token counting"""
@@ -296,9 +306,24 @@ class LangChainService:
                 content = result.content
                 if isinstance(content, list):
                     # Handle list content (e.g. from some Gemini responses or multimodal)
-                    return "".join([str(item) for item in content])
-                return str(content)
-            return str(result)
+                    content = "".join([str(item) for item in content])
+                else:
+                    content = str(content)
+            else:
+                content = str(result)
+
+            # Clean up response - filter out prompt text that might be echoed back
+            content = self._clean_llm_response(content, input_data)
+
+            # Log response for debugging (truncated)
+            logger.debug(f"LLM response (first 200 chars): {content[:200] if content else 'EMPTY'}...")
+
+            # Check for empty or whitespace-only response
+            if not content or not content.strip():
+                logger.error("LLM returned empty response")
+                raise Exception("LLM returned empty response")
+
+            return content
         except asyncio.TimeoutError:
             logger.error(f"LLM request timed out after {timeout}s")
             raise TimeoutError(
@@ -318,6 +343,52 @@ class LangChainService:
                 return str(mock_result)
 
             raise Exception(f"Error invoking LangChain: {error_str}")
+
+    def _clean_llm_response(self, response: str, input_data: dict) -> str:
+        """
+        Clean LLM response by removing echoed prompt text.
+        Some LLMs (especially local ones) may echo the prompt back.
+        """
+        # Common prompt fragments that should not appear in the response
+        prompt_indicators = [
+            "You are an expert CV parser",
+            "You are an expert CV analyzer",
+            "Return ONLY a valid JSON",
+            "Return ONLY the summary text",
+            "CV Text:",
+            "Extract personal information",
+            "Extract and categorize all skills",
+            "Extract work experience",
+        ]
+
+        # Check if response contains prompt text
+        for indicator in prompt_indicators:
+            if indicator in response:
+                logger.warning(f"LLM response contains prompt text ('{indicator[:30]}...'). Attempting to clean.")
+
+                # Try to find the actual response after the prompt
+                # Look for JSON content
+                import re
+                json_match = re.search(r'\{[\s\S]*\}', response)
+                if json_match:
+                    return json_match.group(0)
+
+                # Look for content after common separators
+                for sep in ['\n\n', 'Response:', 'Output:', 'Answer:', '```']:
+                    if sep in response:
+                        parts = response.split(sep)
+                        if len(parts) > 1:
+                            # Return the last significant part
+                            for part in reversed(parts):
+                                part = part.strip()
+                                if part and len(part) > 20 and indicator not in part:
+                                    return part
+
+                # If we can't extract clean content, log error and return as-is
+                logger.error("Could not clean prompt text from LLM response")
+                break
+
+        return response
 
     async def invoke_chain_safe(self, chain, input_data: dict, timeout: int = DEFAULT_LLM_TIMEOUT, default: str = "") -> str:
         """

@@ -24,7 +24,12 @@ export default async function CVDetailPage({ params }: PageProps) {
       deletedAt: null, // Don't show deleted CVs
     },
     include: {
+      // Get the latest ATS analysis specifically (not SKILLS type)
       analyses: {
+        where: {
+          type: "ATS",
+          isLatest: true,
+        },
         orderBy: { createdAt: "desc" },
         take: 1,
       },

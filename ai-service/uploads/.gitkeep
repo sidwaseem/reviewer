@@ -1,0 +1,2 @@
+# This directory is used for local CV file storage when S3 is not configured
+# Files in this directory (except .gitkeep) are ignored by git

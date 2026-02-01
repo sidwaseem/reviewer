@@ -10,10 +10,16 @@ from app.schemas.cv_schemas import PersonalInfo, Skills, ProfessionalInfo
 import json
 import re
 import ast
+import asyncio
 from typing import Tuple, Optional
 import logging
 
 logger = logging.getLogger(__name__)
+
+# Delay between LLM calls to avoid rate limiting (in seconds)
+LLM_CALL_DELAY = 1.0
+# Max retries for rate-limited requests
+MAX_RETRIES = 3
 
 class CVParser:
     """LangChain-based CV parsing service"""
@@ -30,13 +36,75 @@ class CVParser:
         # Clean the text first
         clean_text = self.doc_processor.clean_text(cv_text)
 
-        # Extract all information sequentially to avoid rate limiting (429/503 errors)
-        summary = await self._extract_summary(clean_text)
-        personal_info = await self._extract_personal_info(clean_text)
-        professional_info = await self._extract_professional_info(clean_text)
-        skills = await self._extract_skills(clean_text)
+        # Extract all information sequentially with delays to avoid rate limiting (429/503 errors)
+        logger.info("Starting CV parsing - extracting summary...")
+        summary = await self._extract_with_retry(self._extract_summary, clean_text, "summary")
 
+        await asyncio.sleep(LLM_CALL_DELAY)
+        logger.info("Extracting personal info...")
+        personal_info = await self._extract_with_retry(self._extract_personal_info, clean_text, "personal_info")
+
+        await asyncio.sleep(LLM_CALL_DELAY)
+        logger.info("Extracting professional info...")
+        professional_info = await self._extract_with_retry(self._extract_professional_info, clean_text, "professional_info")
+
+        await asyncio.sleep(LLM_CALL_DELAY)
+        logger.info("Extracting skills...")
+        skills = await self._extract_with_retry(self._extract_skills, clean_text, "skills")
+
+        logger.info("CV parsing complete")
         return summary, personal_info, professional_info, skills
+
+    async def _extract_with_retry(self, extract_func, cv_text: str, field_name: str, retries: int = MAX_RETRIES):
+        """Execute extraction with retry logic for rate limiting"""
+        last_error = None
+        for attempt in range(retries):
+            try:
+                result = await extract_func(cv_text)
+                # Check if result is valid (not empty/default)
+                if self._is_valid_result(result, field_name):
+                    return result
+                logger.warning(f"Empty result for {field_name} on attempt {attempt + 1}")
+            except Exception as e:
+                last_error = e
+                error_str = str(e).lower()
+                # Check for rate limiting errors
+                if "429" in error_str or "503" in error_str or "rate" in error_str or "quota" in error_str:
+                    wait_time = LLM_CALL_DELAY * (attempt + 2)  # Exponential backoff
+                    logger.warning(f"Rate limited on {field_name}, waiting {wait_time}s (attempt {attempt + 1}/{retries})")
+                    await asyncio.sleep(wait_time)
+                else:
+                    logger.error(f"Error extracting {field_name} (attempt {attempt + 1}): {str(e)}")
+                    if attempt < retries - 1:
+                        await asyncio.sleep(LLM_CALL_DELAY)
+
+        # Return default value after all retries failed
+        logger.error(f"All retries failed for {field_name}: {last_error}")
+        return self._get_default_value(field_name)
+
+    def _is_valid_result(self, result, field_name: str) -> bool:
+        """Check if extraction result is valid (not empty)"""
+        if field_name == "summary":
+            return bool(result and result.strip() and result != "Unable to generate summary")
+        elif field_name == "personal_info":
+            return bool(result and (result.name or result.email or result.phone))
+        elif field_name == "professional_info":
+            return bool(result and (result.work_experience or result.education))
+        elif field_name == "skills":
+            return bool(result and (result.technical or result.soft or result.tools))
+        return bool(result)
+
+    def _get_default_value(self, field_name: str):
+        """Get default value for a field when extraction fails"""
+        if field_name == "summary":
+            return "Unable to generate summary"
+        elif field_name == "personal_info":
+            return PersonalInfo()
+        elif field_name == "professional_info":
+            return ProfessionalInfo()
+        elif field_name == "skills":
+            return Skills()
+        return None
     
     async def _extract_summary(self, cv_text: str) -> str:
         """Extract professional summary from CV"""

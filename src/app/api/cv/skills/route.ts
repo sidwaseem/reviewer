@@ -129,7 +129,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Store analysis reference for caching
+    // Store skills analysis reference for caching
+    // Note: Don't set isLatest=true as that's only for ATS analysis
     await prisma.analysis.upsert({
       where: {
         id: `${cvId}-skills`,
@@ -137,7 +138,7 @@ export async function POST(request: NextRequest) {
       update: {
         summary: `Extracted ${processedCount} skills.`,
         findings: JSON.stringify(skills),
-        isLatest: true,
+        // Don't update isLatest - preserve ATS analysis as the "latest" for display
       },
       create: {
         id: `${cvId}-skills`,
@@ -145,7 +146,7 @@ export async function POST(request: NextRequest) {
         type: "SKILLS",
         summary: `Extracted ${processedCount} skills.`,
         findings: JSON.stringify(skills),
-        isLatest: true,
+        isLatest: false, // Skills analysis shouldn't be marked as "latest" - ATS is the main one
       },
     });
 

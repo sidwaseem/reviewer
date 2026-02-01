@@ -59,33 +59,32 @@ class BaseAgent(ABC):
     """
 
     # Intent classification prompt template
-    INTENT_CLASSIFICATION_PROMPT = """You are an AI assistant analyzing user messages to classify their intent.
+    INTENT_CLASSIFICATION_PROMPT = """Classify the user's message intent. Focus on what they're actually asking for.
 
-Classify the user's intent from their message into one of these categories:
-- job_search: Looking for job opportunities, asking about openings, job recommendations
-- career_advice: Seeking career guidance, tips, or general career questions
-- interview_prep: Preparing for interviews, asking for interview tips or practice
-- salary_info: Questions about salary, compensation, benefits, market rates
-- cv_help: CV/resume improvement, formatting, content suggestions
-- application_status: Checking status of applications, follow-ups
-- candidate_search: (Recruiter) Looking for candidates, talent search
-- outreach: (Recruiter) Generating or sending messages to candidates
-- screening: (Recruiter) Evaluating or screening candidates
-- company_research: Questions about a specific company, its culture, or interview process
-- negotiation_practice: Role-playing salary or offer negotiations
-- general: General conversation, greetings, unclear intent
+Categories:
+- job_search: Looking for jobs, job recommendations, "find me a job", job openings
+- career_advice: Career guidance, career path questions, "should I...", professional development
+- interview_prep: Interview help, practice questions, "how do I interview", mock interviews
+- salary_info: Salary questions, compensation, "how much should I ask", negotiation advice
+- cv_help: CV/resume feedback, "review my CV", "improve my resume", CV writing
+- application_status: Application tracking, "where's my application", follow-up questions
+- candidate_search: (Recruiter) Finding candidates, sourcing talent, "find me developers"
+- outreach: (Recruiter) Writing messages to candidates, "draft an email", recruitment messages
+- screening: (Recruiter) Evaluating candidates, "is this person qualified", candidate assessment
+- company_research: Questions about specific companies, company culture, "tell me about X company"
+- negotiation_practice: Practice negotiations, role-play offers, "help me negotiate"
+- general: Greetings, thanks, unclear requests, off-topic
 
-Previous conversation context:
-{context}
+Recent context: {context}
 
-User message: {message}
+User's message: "{message}"
 
-Respond with a JSON object containing:
-- intent: The classified intent (one of the categories above)
-- confidence: Your confidence level (0.0 to 1.0)
-- reasoning: Brief explanation of why you classified it this way
+Return JSON with:
+- intent: best matching category
+- confidence: 0.0-1.0
+- reasoning: why this intent (1 sentence)
 
-JSON Response:"""
+JSON:"""
 
     # Entity extraction prompt template
     ENTITY_EXTRACTION_PROMPT = """Extract relevant entities from this message for job/career context.

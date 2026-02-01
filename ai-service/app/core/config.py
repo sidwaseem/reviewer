@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_API_BASE: Optional[str] = None
     GOOGLE_API_KEY: Optional[str] = None
-    LLM_MODEL: str = "gemini-3-flash-preview"
+    LLM_MODEL: str = "gemini-2.0-flash"
     LLM_TEMPERATURE: float = 0.1
     LLM_MAX_TOKENS: int = 2000
 

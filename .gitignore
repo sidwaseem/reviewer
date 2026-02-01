@@ -37,3 +37,8 @@ ai-service/app/schemas/__pycache__/
 ai-service/app/api/routes/__pycache__/
 ai-service/app/api/__pycache__/
 *.pyc
+
+# CV uploads directory (keep .gitkeep)
+ai-service/uploads/*
+!ai-service/uploads/.gitkeep
+nul

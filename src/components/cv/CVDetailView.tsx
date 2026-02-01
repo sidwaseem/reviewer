@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   FileText,
   Cpu,
@@ -16,6 +16,8 @@ import {
   Trash2,
   Star,
   Globe,
+  Upload,
+  RefreshCw,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -36,26 +38,32 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
   );
   const [analyzing, setAnalyzing] = useState(false);
   const [extractingSkills, setExtractingSkills] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showReuploadConfirm, setShowReuploadConfirm] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
   const parsedData = cv.parsedData ? JSON.parse(cv.parsedData) : null;
   const latestAnalysis = cv.analyses?.[0];
   const skills = cv.skills || [];
 
-  const handleAnalyze = async () => {
+  const handleAnalyze = async (forceRefresh = false) => {
     setAnalyzing(true);
     setError(null);
+    setSuccess(null);
     try {
       const response = await fetch("/api/cv/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cvId: cv.id }),
+        body: JSON.stringify({ cvId: cv.id, forceRefresh }),
       });
 
       if (response.ok) {
+        setSuccess("Analysis completed successfully!");
         router.refresh();
       } else {
         const data = await response.json();
@@ -66,6 +74,65 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
       setError("An unexpected error occurred during analysis.");
     } finally {
       setAnalyzing(false);
+    }
+  };
+
+  const handleReupload = async (file: File) => {
+    setUploading(true);
+    setError(null);
+    setSuccess(null);
+    setShowReuploadConfirm(false);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("cvId", cv.id); // Link to existing CV for replacement
+      formData.append("forceReparse", "true");
+
+      const response = await fetch("/api/cv/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (response.ok) {
+        setSuccess("CV re-uploaded successfully! Running analysis...");
+        // Trigger re-analysis after upload
+        await handleAnalyze(true);
+        router.refresh();
+      } else {
+        const data = await response.json();
+        setError(data.error || "Upload failed. Please try again.");
+      }
+    } catch (error) {
+      console.error("Upload failed", error);
+      setError("An unexpected error occurred during upload.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Validate file type
+      const allowedTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
+      if (!allowedTypes.includes(file.type)) {
+        setError("Please upload a PDF, DOCX, or TXT file.");
+        return;
+      }
+      // Validate file size (10MB max)
+      if (file.size > 10 * 1024 * 1024) {
+        setError("File size must be less than 10MB.");
+        return;
+      }
+      setShowReuploadConfirm(true);
+    }
+  };
+
+  const confirmReupload = () => {
+    const file = fileInputRef.current?.files?.[0];
+    if (file) {
+      handleReupload(file);
     }
   };
 
@@ -132,6 +199,38 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
               </span>
             </div>
             <div className="flex items-center space-x-2">
+              {/* Hidden file input for re-upload */}
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileSelect}
+                accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                className="hidden"
+              />
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                className="inline-flex items-center px-3 py-1.5 border border-indigo-300 dark:border-indigo-600 shadow-sm text-sm font-medium rounded-md text-indigo-700 dark:text-indigo-300 bg-white dark:bg-gray-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
+              >
+                {uploading ? (
+                  <Loader2 className="animate-spin h-4 w-4 mr-1.5" />
+                ) : (
+                  <Upload className="h-4 w-4 mr-1.5" />
+                )}
+                {uploading ? "Uploading..." : "Re-upload"}
+              </button>
+              <button
+                onClick={() => handleAnalyze(true)}
+                disabled={analyzing}
+                className="inline-flex items-center px-3 py-1.5 border border-green-300 dark:border-green-600 shadow-sm text-sm font-medium rounded-md text-green-700 dark:text-green-300 bg-white dark:bg-gray-700 hover:bg-green-50 dark:hover:bg-green-900/20 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50"
+              >
+                {analyzing ? (
+                  <Loader2 className="animate-spin h-4 w-4 mr-1.5" />
+                ) : (
+                  <RefreshCw className="h-4 w-4 mr-1.5" />
+                )}
+                {analyzing ? "Analyzing..." : "Re-analyze"}
+              </button>
               <button
                 onClick={() => setShowEditModal(true)}
                 className="inline-flex items-center px-3 py-1.5 border border-gray-300 dark:border-gray-600 shadow-sm text-sm font-medium rounded-md text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
@@ -211,6 +310,33 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Success Message */}
+        {success && (
+          <div className="rounded-md bg-green-50 dark:bg-green-900/50 p-4 mb-6">
+            <div className="flex">
+              <div className="flex-shrink-0">
+                <CheckCircle className="h-5 w-5 text-green-400" aria-hidden="true" />
+              </div>
+              <div className="ml-3">
+                <p className="text-sm font-medium text-green-800 dark:text-green-200">
+                  {success}
+                </p>
+              </div>
+              <div className="ml-auto pl-3">
+                <button
+                  type="button"
+                  onClick={() => setSuccess(null)}
+                  className="inline-flex rounded-md bg-green-50 dark:bg-green-900/50 p-1.5 text-green-500 hover:bg-green-100 dark:hover:bg-green-900"
+                >
+                  <span className="sr-only">Dismiss</span>
+                  <XCircle className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Error Message */}
         {error && (
           <div className="rounded-md bg-red-50 dark:bg-red-900/50 p-4 mb-6">
             <div className="flex">
@@ -241,13 +367,47 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
           </div>
         )}
 
+        {/* Re-upload Confirmation Dialog */}
+        {showReuploadConfirm && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full mx-4 p-6">
+              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+                Replace CV?
+              </h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+                This will replace the current CV file with the new one. The existing analysis, skills, and job matches will be cleared and regenerated.
+              </p>
+              <p className="text-sm text-gray-700 dark:text-gray-300 mb-6">
+                <strong>File:</strong> {fileInputRef.current?.files?.[0]?.name}
+              </p>
+              <div className="flex justify-end space-x-3">
+                <button
+                  onClick={() => {
+                    setShowReuploadConfirm(false);
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                  }}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={confirmReupload}
+                  className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-transparent rounded-md hover:bg-indigo-700"
+                >
+                  Replace CV
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Analysis Tab */}
         {activeTab === "analysis" && (
           <div className="space-y-6">
             {latestAnalysis && (
               <div className="flex justify-end">
                 <button
-                  onClick={handleAnalyze}
+                  onClick={() => handleAnalyze(false)}
                   disabled={analyzing}
                   className="inline-flex items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:border-gray-600 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
                 >
@@ -270,7 +430,7 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
                   Run AI analysis to get scores, insights, and recommendations.
                 </p>
                 <button
-                  onClick={handleAnalyze}
+                  onClick={() => handleAnalyze(false)}
                   disabled={analyzing}
                   className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 dark:disabled:bg-indigo-900"
                 >
@@ -292,7 +452,11 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
                       Executive Summary
                     </h3>
                     <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
-                      {latestAnalysis.summary}
+                      {latestAnalysis.summary || (
+                        <span className="text-gray-400 italic">
+                          Summary not available. Try re-analyzing the CV.
+                        </span>
+                      )}
                     </p>
                   </div>
 
@@ -339,14 +503,22 @@ export default function CVDetailView({ cv }: CVDetailViewProps) {
                       Overall Score
                     </h3>
                     <div className="flex items-end">
-                      <span className="text-5xl font-bold text-indigo-600 dark:text-indigo-400">
-                        {typeof latestAnalysis.score === "number"
-                          ? latestAnalysis.score.toFixed(2)
-                          : latestAnalysis.score}
-                      </span>
-                      <span className="text-gray-500 dark:text-gray-400 mb-2 ml-1">
-                        /100
-                      </span>
+                      {latestAnalysis.score != null ? (
+                        <>
+                          <span className="text-5xl font-bold text-indigo-600 dark:text-indigo-400">
+                            {typeof latestAnalysis.score === "number"
+                              ? latestAnalysis.score.toFixed(0)
+                              : latestAnalysis.score}
+                          </span>
+                          <span className="text-gray-500 dark:text-gray-400 mb-2 ml-1">
+                            /100
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-gray-400 italic">
+                          Score not available
+                        </span>
+                      )}
                     </div>
                   </div>
 
