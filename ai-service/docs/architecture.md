@@ -7,14 +7,22 @@ graph TB
     subgraph "Client Layer"
         FE[Frontend Application]
     end
-    
+
     subgraph "API Layer - FastAPI"
         API[Main FastAPI App]
         CVR[CV Routes]
         JR[Jobs Routes]
+        CR[Chat Routes]
         MW[Middleware & CORS]
     end
-    
+
+    subgraph "Conversational AI Agents"
+        JACK[Jack Agent<br/>Job Seeker Assistant]
+        JILL[Jill Agent<br/>Recruiter Assistant]
+        BASE[Base Agent<br/>LangChain Tools]
+        MEM[Agent Memory<br/>LangChain History]
+    end
+
     subgraph "Service Layer - LangChain"
         LCS[LangChain Service]
         CVP[CV Parser]
@@ -43,12 +51,25 @@ graph TB
     API --> MW
     MW --> CVR
     MW --> JR
-    
+    MW --> CR
+
+    CR --> JACK
+    CR --> JILL
+    JACK --> BASE
+    JILL --> BASE
+    BASE --> MEM
+    JACK --> MEM
+    JILL --> MEM
+
     CVR --> CVP
     CVR --> ATS
     CVR --> JM
     CVR --> RE
-    
+
+    JACK --> JM
+    JACK --> RE
+    JILL --> JM
+
     JR --> MODELS
     
     CVP --> LCS
@@ -124,7 +145,38 @@ sequenceDiagram
 - **FastAPI Application**: Request routing, validation, error handling
 - **CV Routes**: CV upload, analysis, matching, recommendations
 - **Jobs Routes**: Job CRUD operations
+- **Chat Routes**: Conversational AI agent interactions
 - **Middleware**: CORS, authentication, logging
+
+### Conversational AI Agents (LangChain Agents)
+
+The system includes two AI-powered conversational agents built with LangChain's agent architecture:
+
+#### Jack Agent - Job Seeker Assistant
+- **Purpose**: Help job seekers with career development
+- **Capabilities**:
+  - Job search and recommendations
+  - Career advice and guidance
+  - Interview preparation
+  - Salary benchmarking and negotiation
+  - CV/Resume optimization
+- **Tools**: `search_jobs`, `get_career_advice`, `get_interview_tips`, `get_salary_info`, `review_cv`, `get_user_profile`
+
+#### Jill Agent - Recruiter Assistant
+- **Purpose**: Help recruiters find and evaluate talent
+- **Capabilities**:
+  - Candidate sourcing and search
+  - Personalized outreach message generation
+  - Candidate screening and evaluation
+  - Interview coordination
+- **Tools**: `search_candidates`, `generate_outreach`, `screen_candidate`, `plan_interview`, `get_company_info`
+
+#### Agent Memory System
+- **LangChain Integration**: Full compatibility with LangChain's message history
+- **Conversation History**: Sliding window of recent messages with metadata
+- **Context Accumulation**: Extract and remember entities (job titles, skills, locations)
+- **Preference Learning**: Track user preferences across sessions
+- **Database Persistence**: Optional SQL storage via `SQLChatMessageHistory`
 
 ### Service Layer
 - **LangChain Service**: Core LLM interaction, prompt management
@@ -147,12 +199,98 @@ sequenceDiagram
 | Layer | Technologies |
 |-------|-------------|
 | **API Framework** | FastAPI, Uvicorn |
-| **AI/ML** | LangChain, OpenAI, Sentence Transformers |
+| **AI/ML** | LangChain, LangChain Agents, OpenAI, Google Gemini, Sentence Transformers |
+| **Conversational AI** | LangChain Agents, AgentExecutor, RunnableWithMessageHistory |
+| **Memory** | LangChain Memory, SQLChatMessageHistory, Custom AgentMemory |
 | **Database** | PostgreSQL/MySQL, SQLAlchemy, Alembic |
 | **Document Processing** | PyPDF2, python-docx |
 | **Vector Search** | FAISS |
 | **Validation** | Pydantic v2 |
 | **Environment** | python-dotenv |
+
+## Conversational Agent Architecture
+
+```mermaid
+graph TB
+    subgraph "Agent Layer"
+        BA[BaseAgent]
+        JA[JackAgent]
+        JI[JillAgent]
+    end
+
+    subgraph "LangChain Components"
+        AE[AgentExecutor]
+        TCA[create_tool_calling_agent]
+        RMH[RunnableWithMessageHistory]
+        TOOLS[Agent Tools]
+    end
+
+    subgraph "Memory System"
+        AM[AgentMemory]
+        LCH[LangChainChatHistory]
+        SQL[SQLChatMessageHistory]
+    end
+
+    subgraph "Message Types"
+        HM[HumanMessage]
+        AIM[AIMessage]
+        SM[SystemMessage]
+    end
+
+    JA --> BA
+    JI --> BA
+    BA --> AE
+    BA --> TCA
+    AE --> RMH
+    RMH --> LCH
+    LCH --> AM
+    AM --> SQL
+    AM --> HM
+    AM --> AIM
+    AM --> SM
+    JA --> TOOLS
+    JI --> TOOLS
+
+    style BA fill:#f0e1ff
+    style JA fill:#e1f5ff
+    style JI fill:#ffe1f5
+    style AM fill:#e1ffe1
+```
+
+### Agent Message Flow
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant API
+    participant Agent as Jack/Jill Agent
+    participant Memory as AgentMemory
+    participant LLM as LangChain LLM
+    participant Tools as Agent Tools
+
+    User->>API: POST /api/chat/message
+    API->>Agent: process_message(message)
+    Agent->>Memory: add_message("USER", message)
+    Agent->>LLM: classify_intent(message)
+    LLM-->>Agent: Intent + Confidence
+
+    alt use_agent=True (LangChain Agent Mode)
+        Agent->>Memory: get_langchain_history()
+        Memory-->>Agent: LangChainChatHistory
+        Agent->>LLM: invoke_agent(message, memory)
+        LLM->>Tools: Call relevant tools
+        Tools-->>LLM: Tool results
+        LLM-->>Agent: Agent response
+    else use_agent=False (Intent Routing Mode)
+        Agent->>Agent: Route to handler by intent
+        Agent->>LLM: Generate response
+        LLM-->>Agent: Response text
+    end
+
+    Agent->>Memory: add_message("ASSISTANT", response)
+    Agent-->>API: AgentResponse
+    API-->>User: JSON Response
+```
 
 ## Key Features
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, MessageSquare, User, Briefcase, MoreVertical, Trash2, Archive } from 'lucide-react';
+import { Plus, MessageSquare, User, Briefcase, MoreVertical, Trash2, Archive, AlertTriangle } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { Conversation, AgentType } from '@/types/chat';
 import { AgentAvatar } from './AgentAvatar';
@@ -24,7 +24,9 @@ interface ChatSidebarProps {
   onNewChat: (agentType: AgentType) => void;
   onDelete?: (conversationId: string) => void;
   onArchive?: (conversationId: string) => void;
+  onDeleteAll?: (agentType?: AgentType) => Promise<void>;
   isLoading?: boolean;
+  isDeletingAll?: boolean;
 }
 
 export function ChatSidebar({
@@ -34,10 +36,20 @@ export function ChatSidebar({
   onNewChat,
   onDelete,
   onArchive,
+  onDeleteAll,
   isLoading = false,
+  isDeletingAll = false,
 }: ChatSidebarProps) {
   const [filterAgent, setFilterAgent] = useState<AgentType | 'ALL'>('ALL');
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
+  const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
+
+  const handleDeleteAll = async () => {
+    if (onDeleteAll) {
+      await onDeleteAll(filterAgent === 'ALL' ? undefined : filterAgent);
+      setShowDeleteAllConfirm(false);
+    }
+  };
 
   const filteredConversations = conversations.filter(
     (c) => filterAgent === 'ALL' || c.agentType === filterAgent

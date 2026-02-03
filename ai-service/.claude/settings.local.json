@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(powershell -Command:*)",
+      "Bash(del \"C:\\\\Users\\\\admin\\\\projects\\\\ai-service\\\\requirements_utf8.txt\")",
+      "Bash(move:*)",
+      "Bash(cmd /c \"move /Y C:\\\\Users\\\\admin\\\\projects\\\\ai-service\\\\requirements_utf8.txt C:\\\\Users\\\\admin\\\\projects\\\\ai-service\\\\requirements.txt\")",
+      "Bash(cmd /c \"del C:\\\\Users\\\\admin\\\\projects\\\\ai-service\\\\requirements_utf8.txt 2>nul\")",
+      "Bash(python:*)",
+      "Bash(.venvScriptspython.exe -c \"import langchain; print\\(langchain.__version__\\)\")",
+      "Bash(.venvScriptspython.exe -c \"from langchain_core import __version__; print\\(__version__\\)\")",
+      "Bash(cmd /c \"C:\\\\Users\\\\admin\\\\projects\\\\ai-service\\\\venv\\\\Scripts\\\\python.exe -c \"\"from langchain.agents import AgentExecutor; print\\(''AgentExecutor OK''\\)\"\"\")",
+      "Bash(cmd /c \"C:\\\\Users\\\\admin\\\\projects\\\\ai-service\\\\venv\\\\Scripts\\\\python.exe -c \"\"from langchain.agents import AgentExecutor; print\\(''OK''\\)\"\"\")",
+      "Bash(cmd /c:*)",
+      "Bash(dir:*)",
+      "Bash(venv/Scripts/python.exe:*)"
+    ]
+  }
+}

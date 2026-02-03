@@ -1,11 +1,19 @@
 """
 Agent memory management for maintaining conversation state and context.
+Uses LangChain memory components for conversation history.
 """
 
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 import json
+import logging
+
+from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, BaseMessage
+from langchain_core.chat_history import BaseChatMessageHistory, InMemoryChatMessageHistory
+from langchain_community.chat_message_histories import SQLChatMessageHistory
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -32,6 +40,51 @@ class MemoryMessage:
             timestamp=datetime.fromisoformat(data["timestamp"]) if "timestamp" in data else datetime.utcnow(),
             metadata=data.get("metadata", {})
         )
+
+    def to_langchain_message(self) -> BaseMessage:
+        """Convert to LangChain message format"""
+        if self.role == "USER":
+            return HumanMessage(content=self.content)
+        elif self.role == "ASSISTANT":
+            return AIMessage(content=self.content)
+        else:
+            return SystemMessage(content=self.content)
+
+
+class LangChainChatHistory(BaseChatMessageHistory):
+    """
+    Custom chat history that wraps AgentMemory for LangChain compatibility.
+    Allows LangChain agents to use our existing memory system.
+    """
+
+    def __init__(self, agent_memory: "AgentMemory"):
+        self._memory = agent_memory
+
+    @property
+    def messages(self) -> List[BaseMessage]:
+        """Get messages in LangChain format"""
+        return [msg.to_langchain_message() for msg in self._memory.get_messages()]
+
+    def add_message(self, message: BaseMessage) -> None:
+        """Add a message to the history"""
+        if isinstance(message, HumanMessage):
+            self._memory.add_message("USER", message.content)
+        elif isinstance(message, AIMessage):
+            self._memory.add_message("ASSISTANT", message.content)
+        else:
+            self._memory.add_message("SYSTEM", message.content)
+
+    def add_user_message(self, message: str) -> None:
+        """Add a user message"""
+        self._memory.add_message("USER", message)
+
+    def add_ai_message(self, message: str) -> None:
+        """Add an AI message"""
+        self._memory.add_message("ASSISTANT", message)
+
+    def clear(self) -> None:
+        """Clear the message history"""
+        self._memory.clear_messages()
 
 
 class AgentMemory:
@@ -203,3 +256,64 @@ class AgentMemory:
             criteria["salary"]["max"] = self._preferences["salary_max"]
 
         return criteria
+
+    def get_langchain_history(self) -> LangChainChatHistory:
+        """Get a LangChain-compatible chat history wrapper"""
+        return LangChainChatHistory(self)
+
+    def get_langchain_messages(self) -> List[BaseMessage]:
+        """Get messages in LangChain format for direct use"""
+        return [msg.to_langchain_message() for msg in self._messages]
+
+    def add_langchain_message(self, message: BaseMessage) -> None:
+        """Add a LangChain message to memory"""
+        if isinstance(message, HumanMessage):
+            self.add_message("USER", message.content)
+        elif isinstance(message, AIMessage):
+            self.add_message("ASSISTANT", message.content)
+        else:
+            self.add_message("SYSTEM", message.content)
+
+    def get_memory_variables(self) -> Dict[str, Any]:
+        """
+        Get memory variables for LangChain prompt injection.
+        Returns formatted history and context for use in prompts.
+        """
+        return {
+            "chat_history": self.get_langchain_messages(),
+            "history": self.get_history_text(10),
+            "context": json.dumps(self._context),
+            "preferences": json.dumps(self._preferences),
+        }
+
+    def load_memory_from_db(self, session_id: str, connection_string: str) -> None:
+        """
+        Load conversation history from database using LangChain's SQL history.
+        Useful for restoring previous conversation sessions.
+        """
+        try:
+            sql_history = SQLChatMessageHistory(
+                session_id=session_id,
+                connection_string=connection_string
+            )
+            for msg in sql_history.messages:
+                self.add_langchain_message(msg)
+            logger.info(f"Loaded {len(sql_history.messages)} messages from session {session_id}")
+        except Exception as e:
+            logger.warning(f"Could not load memory from database: {e}")
+
+    def save_memory_to_db(self, session_id: str, connection_string: str) -> None:
+        """
+        Save current conversation history to database.
+        """
+        try:
+            sql_history = SQLChatMessageHistory(
+                session_id=session_id,
+                connection_string=connection_string
+            )
+            sql_history.clear()
+            for msg in self.get_langchain_messages():
+                sql_history.add_message(msg)
+            logger.info(f"Saved {len(self._messages)} messages to session {session_id}")
+        except Exception as e:
+            logger.warning(f"Could not save memory to database: {e}")

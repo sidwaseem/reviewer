@@ -32,20 +32,36 @@ class MockLLM:
         content = ""
         input_str = str(input_input).lower()
 
-        if "classify" in input_str or "intent" in input_str:
-            # Mock intent classification
+        # Check for intent classification prompt specifically
+        # Must have BOTH "classify" AND specific classification markers
+        is_intent_classification = (
+            "classify the user's message intent" in input_str or
+            ("classify" in input_str and "categories:" in input_str and "return json" in input_str)
+        )
+
+        if is_intent_classification:
+            # Mock intent classification - only triggered by actual classification prompts
             if "job" in input_str or "search" in input_str or "find" in input_str:
-                content = '{"intent": "job_search", "confidence": 0.9}'
+                content = '{"intent": "job_search", "confidence": 0.9, "reasoning": "User is looking for jobs"}'
             elif "interview" in input_str:
-                content = '{"intent": "interview_prep", "confidence": 0.9}'
+                content = '{"intent": "interview_prep", "confidence": 0.9, "reasoning": "User wants interview help"}'
             elif "salary" in input_str or "negotiate" in input_str:
-                content = '{"intent": "salary_info", "confidence": 0.9}'
+                content = '{"intent": "salary_info", "confidence": 0.9, "reasoning": "User asking about salary"}'
             elif "cv" in input_str or "resume" in input_str:
-                content = '{"intent": "cv_help", "confidence": 0.9}'
+                content = '{"intent": "cv_help", "confidence": 0.9, "reasoning": "User wants CV assistance"}'
             elif "career" in input_str or "advice" in input_str:
-                content = '{"intent": "career_advice", "confidence": 0.9}'
+                content = '{"intent": "career_advice", "confidence": 0.9, "reasoning": "User seeking career advice"}'
+            elif "candidate" in input_str or "recruit" in input_str or "hire" in input_str:
+                content = '{"intent": "candidate_search", "confidence": 0.9, "reasoning": "Recruiter looking for candidates"}'
+            elif "outreach" in input_str or "message" in input_str:
+                content = '{"intent": "outreach", "confidence": 0.9, "reasoning": "Recruiter wants to create outreach"}'
+            elif "screen" in input_str or "evaluate" in input_str:
+                content = '{"intent": "screening", "confidence": 0.9, "reasoning": "Recruiter wants to screen candidates"}'
             else:
-                content = '{"intent": "general", "confidence": 0.8}'
+                content = '{"intent": "general", "confidence": 0.8, "reasoning": "General conversation"}'
+        elif "extract" in input_str and "entities" in input_str:
+            # Mock entity extraction
+            content = '{"job_titles": [], "skills": [], "locations": []}'
         elif "interview question" in input_str or "generate question" in input_str:
             # Mock interview questions
             content = """Here are some interview questions for you:
@@ -93,9 +109,56 @@ Interview Tips:
 - Research their recent product launches
 - Understand their company values
 - Prepare questions about team culture"""
+        elif "you are jill" in input_str or "recruiter" in input_str or "employer" in input_str:
+            # Jill agent response - recruiter assistant
+            if "candidate" in input_str or "find" in input_str or "search" in input_str:
+                content = """I'd be happy to help you find candidates! To search effectively, I'll need:
+
+1. **Role/Position**: What position are you hiring for?
+2. **Required Skills**: What technical or soft skills are must-haves?
+3. **Experience Level**: Junior, mid-level, or senior?
+4. **Location**: Any geographic preferences or remote options?
+
+Once you provide these details, I can search our database for matching candidates."""
+            elif "outreach" in input_str or "message" in input_str:
+                content = """I can help you craft a compelling outreach message! Here's a template:
+
+---
+Hi [Candidate Name],
+
+I came across your profile and was impressed by your experience in [specific skill/area]. We're currently looking for a [Role] at [Company], and I think you could be a great fit.
+
+Would you be open to a quick conversation to learn more?
+
+Best regards,
+[Your Name]
+---
+
+Would you like me to personalize this further?"""
+            elif "screen" in input_str or "evaluate" in input_str:
+                content = """To screen a candidate effectively, I'll evaluate them against your job requirements. Please share:
+
+1. The candidate's CV or profile details
+2. The job requirements or description
+
+I'll provide an assessment including:
+- Fit Score (1-10)
+- Matching strengths
+- Potential gaps
+- Overall recommendation"""
+            else:
+                content = """Hello! I'm Jill, your AI recruiting assistant. I can help you with:
+
+- **Finding Candidates**: Search for talent matching your requirements
+- **Outreach Messages**: Create personalized recruitment messages
+- **Candidate Screening**: Evaluate candidates against job requirements
+- **Interview Planning**: Prepare interview questions and structure
+
+What would you like help with today?"""
         else:
-            # General helpful response
-            content = """Hello! I'm your AI career assistant. I'm currently running in demo mode with limited capabilities.
+            # General helpful response - check if it's Jack or generic
+            if "you are jack" in input_str or "job seeker" in input_str or "career" in input_str:
+                content = """Hello! I'm Jack, your AI career assistant. I'm currently running in demo mode with limited capabilities.
 
 I can help you with:
 - Job search guidance
@@ -105,6 +168,15 @@ I can help you with:
 - Salary negotiation strategies
 
 What would you like help with today?"""
+            else:
+                content = """Hello! I'm your AI assistant. I'm currently running in demo mode.
+
+How can I help you today? I can assist with:
+- Answering questions
+- Providing guidance
+- Having a conversation
+
+Just let me know what you need!"""
 
         return AIMessage(content=content)
 
@@ -117,8 +189,31 @@ class LangChainService:
     def __init__(self):
         self.llm = None
         self.encoding = None
+        self._model_info = {
+            "provider": "unknown",
+            "model": "unknown",
+            "endpoint": None,
+            "status": "not_initialized"
+        }
         self._initialize_llm()
         self._initialize_tokenizer()
+        self._log_model_info()
+
+    def _log_model_info(self):
+        """Log the current LLM model configuration"""
+        logger.info("=" * 60)
+        logger.info("LLM MODEL CONFIGURATION")
+        logger.info("=" * 60)
+        logger.info(f"  Provider:  {self._model_info['provider']}")
+        logger.info(f"  Model:     {self._model_info['model']}")
+        if self._model_info['endpoint']:
+            logger.info(f"  Endpoint:  {self._model_info['endpoint']}")
+        logger.info(f"  Status:    {self._model_info['status']}")
+        logger.info("=" * 60)
+
+    def get_model_info(self) -> dict:
+        """Get information about the current LLM model"""
+        return self._model_info.copy()
 
     def _initialize_llm(self):
         """Initialize the LLM based on configuration"""
@@ -126,6 +221,12 @@ class LangChainService:
         if FORCE_MOCK_LLM:
             logger.info("FORCE_MOCK_LLM is set - using MockLLM")
             self.llm = MockLLM("forced-mock")
+            self._model_info = {
+                "provider": "MockLLM",
+                "model": "forced-mock",
+                "endpoint": None,
+                "status": "active (forced)"
+            }
             return
 
         # Get effective settings (supports both LOCAL_LLM_* and OPENAI_API_* naming)
@@ -143,6 +244,12 @@ class LangChainService:
                 else:
                     logger.warning("Local LLM server not available. Falling back to MockLLM.")
                     self.llm = MockLLM("local-unavailable")
+                    self._model_info = {
+                        "provider": "MockLLM",
+                        "model": "local-unavailable",
+                        "endpoint": api_base,
+                        "status": "fallback (local LLM unavailable)"
+                    }
                     return
 
             # Check if using Google Gemini
@@ -158,12 +265,24 @@ class LangChainService:
                 else:
                     logger.warning("Local LLM server not available. Falling back to MockLLM.")
                     self.llm = MockLLM("local-unavailable")
+                    self._model_info = {
+                        "provider": "MockLLM",
+                        "model": "local-unavailable",
+                        "endpoint": api_base,
+                        "status": "fallback (local LLM unavailable)"
+                    }
                     return
 
             # Fallback to OpenAI initialization
             if not settings.OPENAI_API_KEY:
                 logger.warning("No API keys found. Falling back to MockLLM.")
                 self.llm = MockLLM("mock-openai")
+                self._model_info = {
+                    "provider": "MockLLM",
+                    "model": "mock-openai",
+                    "endpoint": None,
+                    "status": "fallback (no API keys)"
+                }
                 return
 
             llm_kwargs = {
@@ -175,11 +294,23 @@ class LangChainService:
             }
 
             self.llm = ChatOpenAI(**llm_kwargs)
+            self._model_info = {
+                "provider": "OpenAI",
+                "model": model_name,
+                "endpoint": "https://api.openai.com",
+                "status": "active"
+            }
             logger.info(f"Initialized OpenAI LLM with model: {model_name}")
 
         except Exception as e:
             logger.error(f"Failed to initialize LLM: {e}. Falling back to MockLLM.")
             self.llm = MockLLM("fallback")
+            self._model_info = {
+                "provider": "MockLLM",
+                "model": "fallback",
+                "endpoint": None,
+                "status": f"fallback (error: {str(e)[:50]})"
+            }
 
     def _test_local_llm_connection(self, api_base: str) -> bool:
         """Test if the local LLM server is available and has a model loaded"""
@@ -225,6 +356,12 @@ class LangChainService:
         }
 
         self.llm = ChatOpenAI(**llm_kwargs)
+        self._model_info = {
+            "provider": "Local LLM (OpenAI-compatible)",
+            "model": model_name,
+            "endpoint": api_base,
+            "status": "active"
+        }
         logger.info(f"Initialized local LLM at {api_base} with model: {model_name}")
 
     def _initialize_gemini(self):
@@ -237,6 +374,12 @@ class LangChainService:
         if not api_key:
             logger.warning("No Google API key found. Falling back to MockLLM.")
             self.llm = MockLLM("mock-gemini")
+            self._model_info = {
+                "provider": "MockLLM",
+                "model": "mock-gemini",
+                "endpoint": None,
+                "status": "fallback (no Google API key)"
+            }
             return
 
         # Map to standard Gemini names - use latest stable models
@@ -263,10 +406,22 @@ class LangChainService:
                 convert_system_message_to_human=True,
                 request_timeout=DEFAULT_LLM_TIMEOUT,
             )
+            self._model_info = {
+                "provider": "Google Gemini",
+                "model": model,
+                "endpoint": "https://generativelanguage.googleapis.com",
+                "status": "active"
+            }
             logger.info(f"Initialized Google Gemini with model: {model}")
         except Exception as e:
             logger.error(f"Failed to initialize Gemini: {e}. Falling back to MockLLM.")
             self.llm = MockLLM("gemini-init-failed")
+            self._model_info = {
+                "provider": "MockLLM",
+                "model": "gemini-init-failed",
+                "endpoint": None,
+                "status": f"fallback (Gemini error: {str(e)[:50]})"
+            }
 
     def _initialize_tokenizer(self):
         """Initialize tokenizer for token counting"""

@@ -4,6 +4,29 @@ A comprehensive microservice for intelligent CV analysis, ATS scoring, job match
 
 ## Features
 
+### 🤖 Conversational AI Agents (NEW)
+
+Two AI-powered assistants built with LangChain Agent architecture:
+
+#### Jack - Job Seeker Assistant
+- **Job Search**: Find and recommend jobs based on your profile
+- **Career Advice**: Personalized guidance for career development
+- **Interview Prep**: Practice questions and preparation tips
+- **Salary Info**: Benchmarking and negotiation strategies
+- **CV Review**: Feedback and optimization suggestions
+
+#### Jill - Recruiter Assistant
+- **Candidate Search**: Find candidates matching job requirements
+- **Outreach Generation**: Personalized recruitment messages
+- **Candidate Screening**: Evaluate candidates against requirements
+- **Interview Planning**: Coordinate and prepare interviews
+
+**Memory Features**:
+- Conversation history with LangChain integration
+- Context accumulation across messages
+- Preference learning over sessions
+- Optional database persistence
+
 ### 🔍 CV Analysis
 
 - **Document Processing**: Upload and parse PDF/DOCX CVs
@@ -104,6 +127,12 @@ Once running, visit:
 
 ### Key Endpoints
 
+#### Conversational AI (Chat)
+
+- `POST /api/chat/message` - Send message to AI agent (Jack or Jill)
+- `GET /api/chat/history/{user_id}` - Get conversation history
+- `DELETE /api/chat/history/{user_id}` - Clear conversation history
+
 #### CV Management
 
 - `POST /api/cv/upload` - Upload CV file
@@ -121,6 +150,67 @@ Once running, visit:
 - `DELETE /api/jobs/{job_id}` - Delete job
 
 ## Usage Example
+
+### Chat with AI Agents
+
+#### Talk to Jack (Job Seeker Assistant)
+
+```bash
+curl -X POST "http://localhost:8000/api/chat/message" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "user_id": "user123",
+    "agent_type": "JACK",
+    "message": "Help me find Python developer jobs in London",
+    "use_agent": true
+  }'
+```
+
+Response:
+
+```json
+{
+  "message": "I found several Python developer positions in London that match your profile...",
+  "suggestions": [
+    "Show me more options",
+    "Filter by remote only",
+    "What skills should I highlight?"
+  ],
+  "jobs": [...],
+  "metadata": {
+    "intent": "job_search",
+    "confidence": 0.95,
+    "used_agent": true
+  }
+}
+```
+
+#### Talk to Jill (Recruiter Assistant)
+
+```bash
+curl -X POST "http://localhost:8000/api/chat/message" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "user_id": "recruiter456",
+    "agent_type": "JILL",
+    "message": "Find me senior React developers with 5+ years experience"
+  }'
+```
+
+#### Using Agent Memory
+
+The agents automatically maintain conversation context:
+
+```bash
+# First message
+curl -X POST "http://localhost:8000/api/chat/message" \
+  -d '{"user_id": "user123", "agent_type": "JACK", "message": "I want to be a data scientist"}'
+
+# Follow-up (context remembered)
+curl -X POST "http://localhost:8000/api/chat/message" \
+  -d '{"user_id": "user123", "agent_type": "JACK", "message": "What skills do I need?"}'
+# Jack remembers you want to be a data scientist
+```
 
 ### 1. Upload a CV
 
@@ -262,10 +352,17 @@ JOB_MATCH_MIN_SCORE=0.5
 ```
 ai-service/
 ├── app/
+│   ├── agents/                 # Conversational AI Agents
+│   │   ├── __init__.py
+│   │   ├── base_agent.py      # Base agent with LangChain integration
+│   │   ├── agent_memory.py    # Memory system with LangChain support
+│   │   ├── jack_agent.py      # Job seeker assistant
+│   │   └── jill_agent.py      # Recruiter assistant
 │   ├── api/
 │   │   └── routes/
 │   │       ├── cv.py          # CV endpoints
-│   │       └── jobs.py        # Job endpoints
+│   │       ├── jobs.py        # Job endpoints
+│   │       └── chat.py        # Chat/Agent endpoints
 │   ├── core/
 │   │   └── config.py          # Configuration
 │   ├── db/
@@ -276,17 +373,21 @@ ai-service/
 │   │   └── recommendation_prompts.py
 │   ├── schemas/
 │   │   ├── cv_schemas.py      # Pydantic schemas
-│   │   └── job_schemas.py
+│   │   ├── job_schemas.py
+│   │   └── chat_schemas.py    # Chat/Agent schemas
 │   ├── services/
 │   │   ├── langchain_service.py
 │   │   ├── cv_parser.py
 │   │   ├── ats_scorer.py
 │   │   ├── job_matcher.py
+│   │   ├── conversation_service.py
 │   │   └── recommendation_engine.py
 │   ├── utils/
 │   │   ├── document_processor.py
 │   │   └── embeddings.py
 │   └── main.py
+├── docs/
+│   └── architecture.md        # Architecture documentation
 ├── uploads/                    # CV file storage
 ├── requirements.txt
 ├── .env.example
@@ -297,12 +398,16 @@ ai-service/
 
 - [ ] Batch CV processing
 - [ ] Resume builder/editor
-- [ ] Interview preparation recommendations
-- [ ] Salary insights and negotiation tips
+- [x] Interview preparation recommendations (via Jack Agent)
+- [x] Salary insights and negotiation tips (via Jack Agent)
 - [ ] Cover letter generation
 - [ ] LinkedIn profile optimization
 - [ ] Real-time job alerts
 - [ ] Multi-language support
+- [x] Conversational AI agents with memory (Jack & Jill)
+- [x] LangChain agent architecture with tools
+- [ ] Voice-based interactions
+- [ ] Webhook integrations for job boards
 
 ## License
 

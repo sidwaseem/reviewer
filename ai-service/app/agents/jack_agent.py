@@ -7,10 +7,13 @@ Jack helps job seekers with:
 - Interview preparation and mock interviews
 - Salary benchmarking and negotiation tips
 - CV/Resume optimization suggestions
+
+Uses LangChain agent architecture with memory for context-aware conversations.
 """
 
 from typing import Any, Dict, List, Optional
 from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.tools import Tool
 import json
 import logging
 
@@ -137,6 +140,23 @@ If you don't have specific salary data, be honest and suggest where they can fin
 
 Response:"""
 
+    # Agent-specific instructions for LangChain agent
+    JACK_AGENT_INSTRUCTIONS = """You are Jack, an AI career assistant helping job seekers.
+
+Your capabilities include:
+1. Job Search - Find and recommend jobs matching user preferences
+2. Career Advice - Provide guidance on career development and transitions
+3. Interview Prep - Help prepare for interviews with practice questions
+4. Salary Info - Provide salary benchmarks and negotiation advice
+5. CV Help - Review and improve resumes/CVs
+
+Always:
+- Be encouraging but realistic
+- Personalize advice based on user's background
+- Reference the user's CV and experience when available
+- Ask clarifying questions when the request is unclear
+"""
+
     def __init__(
         self,
         user_id: str,
@@ -144,14 +164,19 @@ Response:"""
         cv_data: Optional[Dict[str, Any]] = None,
         llm_service: Optional[Any] = None
     ):
-        super().__init__(user_id, user_data, llm_service)
         self.cv_data = cv_data or {}
-        self.memory = AgentMemory(user_id)
         self._is_initialized = False
         self._cv_available = False  # Track if CV is actually accessible
 
-        # Initialize services
+        # Initialize services before calling super().__init__
+        # because _setup_tools may need them
         self._init_services()
+
+        # Call parent init (this will call _setup_tools)
+        super().__init__(user_id, user_data, llm_service)
+
+        # Initialize memory with LangChain support
+        self.memory = AgentMemory(user_id)
 
     def _init_services(self):
         """Initialize required services"""
@@ -171,18 +196,126 @@ Response:"""
             self.salary_negotiation_service = None
             self.application_assistant_service = None
 
+    def _setup_tools(self) -> None:
+        """Setup LangChain tools for Jack agent"""
+        self._tools = [
+            Tool(
+                name="search_jobs",
+                description="Search for job listings matching criteria. Use when user wants to find jobs. Input should be a JSON string with optional fields: roles, skills, locations, salary_min, salary_max, remote_preference.",
+                func=self._tool_search_jobs,
+            ),
+            Tool(
+                name="get_career_advice",
+                description="Get personalized career advice. Use when user asks about career development, transitions, or professional growth. Input is the career question.",
+                func=self._tool_career_advice,
+            ),
+            Tool(
+                name="get_interview_tips",
+                description="Get interview preparation tips and practice questions. Use when user wants interview help. Input should be the role or topic they're preparing for.",
+                func=self._tool_interview_tips,
+            ),
+            Tool(
+                name="get_salary_info",
+                description="Get salary benchmarks and negotiation advice. Use when user asks about compensation. Input should include role and optionally location.",
+                func=self._tool_salary_info,
+            ),
+            Tool(
+                name="review_cv",
+                description="Review and provide feedback on user's CV/resume. Use when user wants CV help. Input is the specific aspect to review (or 'general' for overall review).",
+                func=self._tool_review_cv,
+            ),
+            Tool(
+                name="get_user_profile",
+                description="Get the current user's profile and CV summary. Use to personalize responses. No input required.",
+                func=self._tool_get_user_profile,
+            ),
+        ]
+
+    def _get_agent_instructions(self) -> str:
+        """Return Jack-specific agent instructions"""
+        return self.JACK_AGENT_INSTRUCTIONS
+
+    async def _tool_search_jobs(self, query: str) -> str:
+        """Tool function for job search"""
+        try:
+            criteria = json.loads(query) if query.startswith("{") else {"keywords": query}
+            if self.job_matcher and self.cv_data.get("id"):
+                matches = await self.job_matcher.find_matching_jobs(
+                    cv_id=self.cv_data["id"],
+                    criteria=criteria,
+                    top_n=5
+                )
+                if matches:
+                    jobs = [self._format_job_for_response(m) for m in matches]
+                    return json.dumps({"jobs": jobs, "count": len(jobs)})
+            return json.dumps({"jobs": [], "message": "No matching jobs found. Try adjusting your criteria."})
+        except Exception as e:
+            logger.error(f"Job search tool error: {e}")
+            return json.dumps({"error": str(e)})
+
+    async def _tool_career_advice(self, question: str) -> str:
+        """Tool function for career advice"""
+        profile = self._build_user_profile()
+        return json.dumps({
+            "question": question,
+            "user_background": profile,
+            "guidance": "Provide personalized advice based on the user's background and question."
+        })
+
+    async def _tool_interview_tips(self, topic: str) -> str:
+        """Tool function for interview tips"""
+        return json.dumps({
+            "topic": topic,
+            "tips": [
+                "Research the company thoroughly",
+                "Prepare STAR method examples",
+                "Practice common questions aloud",
+                "Prepare thoughtful questions to ask",
+            ]
+        })
+
+    async def _tool_salary_info(self, query: str) -> str:
+        """Tool function for salary information"""
+        return json.dumps({
+            "query": query,
+            "guidance": "Provide salary benchmarks and negotiation strategies. Suggest checking Glassdoor and Levels.fyi for specific data."
+        })
+
+    async def _tool_review_cv(self, aspect: str) -> str:
+        """Tool function for CV review"""
+        if not self._cv_available or not self.cv_data.get("_has_content"):
+            return json.dumps({"error": "No CV available for review. User should upload their CV first."})
+
+        return json.dumps({
+            "cv_summary": self.cv_data.get("summary", ""),
+            "skills": self.cv_data.get("skills", [])[:10],
+            "experience_count": len(self.cv_data.get("experiences", [])),
+            "aspect_to_review": aspect
+        })
+
+    async def _tool_get_user_profile(self, _: str = "") -> str:
+        """Tool function to get user profile"""
+        profile = self._build_user_profile()
+        return json.dumps(profile)
+
     def get_agent_type(self) -> str:
         return "JACK"
 
-    async def process_message(self, message: str) -> AgentResponse:
-        """Process a user message and generate a response"""
+    async def process_message(self, message: str, use_agent: bool = False) -> AgentResponse:
+        """
+        Process a user message and generate a response.
+
+        Args:
+            message: The user's message
+            use_agent: If True, use LangChain agent with tools. If False, use intent-based routing.
+        """
         # Ensure agent has necessary context (CV, preferences)
         await self._ensure_initialized()
 
-        # Add user message to memory
+        # Add user message to memory (with LangChain format support)
         self.memory.add_message("USER", message)
 
-        # Classify intent
+        # Classify intent (needed for both approaches)
         intent, confidence = await self.classify_intent(message)
 
         # Extract entities
@@ -191,27 +324,42 @@ Response:"""
         # Update memory context with entities
         self.memory.merge_context(entities)
 
-        # Route to appropriate handler
-        if intent == Intent.JOB_SEARCH:
-            response = await self._handle_job_search(message, entities)
-        elif intent == Intent.CAREER_ADVICE:
-            response = await self._handle_career_advice(message)
-        elif intent == Intent.INTERVIEW_PREP:
-            response = await self._handle_interview_prep(message, entities)
-        elif intent == Intent.SALARY_INFO:
-            response = await self._handle_salary_query(message, entities)
-        elif intent == Intent.CV_HELP:
-            response = await self._handle_cv_help(message)
-        elif intent == Intent.APPLICATION_STATUS:
-            response = await self._handle_application_status(message)
-        elif intent == Intent.COMPANY_RESEARCH:
-            response = await self._handle_company_research(message, entities)
-        elif intent == Intent.NEGOTIATION_PRACTICE:
-            response = await self._handle_negotiation_practice(message, entities)
-        else:
-            response = await self._handle_general(message)
+        # Option to use LangChain agent with tools
+        if use_agent:
+            try:
+                response_text = await self.invoke_agent(message, self.memory)
+                response = AgentResponse(
+                    message=response_text,
+                    suggestions=self.get_suggestions(intent),
+                    metadata={"used_agent": True, "intent": intent.value}
+                )
+            except Exception as e:
+                logger.warning(f"Agent invocation failed, falling back to intent routing: {e}")
+                use_agent = False
 
-        # Add assistant response to memory
+        # Use intent-based routing (default or fallback)
+        if not use_agent:
+            # Route to appropriate handler
+            if intent == Intent.JOB_SEARCH:
+                response = await self._handle_job_search(message, entities)
+            elif intent == Intent.CAREER_ADVICE:
+                response = await self._handle_career_advice(message)
+            elif intent == Intent.INTERVIEW_PREP:
+                response = await self._handle_interview_prep(message, entities)
+            elif intent == Intent.SALARY_INFO:
+                response = await self._handle_salary_query(message, entities)
+            elif intent == Intent.CV_HELP:
+                response = await self._handle_cv_help(message)
+            elif intent == Intent.APPLICATION_STATUS:
+                response = await self._handle_application_status(message)
+            elif intent == Intent.COMPANY_RESEARCH:
+                response = await self._handle_company_research(message, entities)
+            elif intent == Intent.NEGOTIATION_PRACTICE:
+                response = await self._handle_negotiation_practice(message, entities)
+            else:
+                response = await self._handle_general(message)
+
+        # Add assistant response to memory (LangChain compatible)
         self.memory.add_message("ASSISTANT", response.message, {
             "intent": intent.value,
             "confidence": confidence
@@ -226,6 +374,10 @@ Response:"""
             response.suggestions = self.get_suggestions(intent)
 
         return response
+
+    def _build_user_profile_for_agent(self) -> Dict[str, Any]:
+        """Build user profile for LangChain agent context"""
+        return self._build_user_profile()
 
     async def _ensure_initialized(self):
         """Fetch user data if not already loaded"""

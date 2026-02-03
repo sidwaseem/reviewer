@@ -1,16 +1,40 @@
 """
 Base agent class for conversational AI agents.
 Provides common functionality for intent classification, entity extraction,
-and conversation management.
+and conversation management using LangChain agents with memory.
 """
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List, Optional
-from langchain_core.prompts import ChatPromptTemplate
+from typing import Any, Dict, List, Optional, Callable
+
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
+from langchain_core.tools import Tool, StructuredTool
+from langchain_core.runnables.history import RunnableWithMessageHistory
 import json
 import logging
+
+# Handle different LangChain versions for AgentExecutor imports
+try:
+    # Try langchain_classic first (newer LangChain package split)
+    from langchain_classic.agents import AgentExecutor, create_tool_calling_agent
+except ImportError:
+    try:
+        # Fallback to langchain.agents (older versions)
+        from langchain.agents import AgentExecutor, create_tool_calling_agent
+    except ImportError:
+        try:
+            # Try langgraph prebuilt
+            from langgraph.prebuilt import create_react_agent
+            AgentExecutor = None
+            create_tool_calling_agent = None
+        except ImportError:
+            # Final fallback: not available, will use simple chain
+            AgentExecutor = None
+            create_tool_calling_agent = None
+            create_react_agent = None
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +79,8 @@ class AgentResponse:
 class BaseAgent(ABC):
     """
     Base class for conversational AI agents.
-    Handles intent classification, entity extraction, and conversation management.
+    Handles intent classification, entity extraction, and conversation management
+    using LangChain agents with memory support.
     """
 
     # Intent classification prompt template
@@ -105,6 +130,21 @@ Extract these entities if present:
 
 Respond with a JSON object containing only the entities found (omit empty fields):"""
 
+    # Base system prompt for LangChain agent
+    AGENT_SYSTEM_PROMPT = """You are a helpful AI assistant. Use the available tools to help the user with their request.
+
+When responding:
+1. Be direct and address the user's specific question
+2. Use tools when they can provide better answers
+3. Remember context from the conversation history
+4. Be professional but friendly
+
+{agent_instructions}
+
+Current user profile:
+{user_profile}
+"""
+
     def __init__(
         self,
         user_id: str,
@@ -114,6 +154,9 @@ Respond with a JSON object containing only the entities found (omit empty fields
         self.user_id = user_id
         self.user_data = user_data or {}
         self._context: Dict[str, Any] = {}
+        self._tools: List[Tool] = []
+        self._agent_executor = None  # Optional AgentExecutor
+        self._agent_with_history: Optional[RunnableWithMessageHistory] = None
 
         # Initialize LLM service
         if llm_service is None:
@@ -121,6 +164,174 @@ Respond with a JSON object containing only the entities found (omit empty fields
             self.llm_service = langchain_service
         else:
             self.llm_service = llm_service
+
+        # Initialize tools (subclasses should override _setup_tools)
+        self._setup_tools()
+
+    def _setup_tools(self) -> None:
+        """
+        Setup tools for the LangChain agent.
+        Subclasses should override this to add their specific tools.
+        """
+        pass
+
+    def _create_tool(
+        self,
+        name: str,
+        description: str,
+        func: Callable,
+        return_direct: bool = False
+    ) -> Tool:
+        """Helper to create a tool for the agent"""
+        return Tool(
+            name=name,
+            description=description,
+            func=func,
+            return_direct=return_direct,
+            coroutine=func if hasattr(func, '__await__') or callable(getattr(func, '__call__', None)) else None
+        )
+
+    def _get_agent_instructions(self) -> str:
+        """
+        Get agent-specific instructions. Subclasses should override.
+        """
+        return ""
+
+    def _build_agent_executor(self, memory: "AgentMemory"):
+        """
+        Build a LangChain agent executor with memory.
+        Returns None if AgentExecutor is not available.
+        """
+        from .agent_memory import AgentMemory
+
+        # Check if AgentExecutor is available
+        if AgentExecutor is None or create_tool_calling_agent is None:
+            logger.info("AgentExecutor not available, using simple chain fallback")
+            return None
+
+        # Create prompt with memory placeholder
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", self.AGENT_SYSTEM_PROMPT),
+            MessagesPlaceholder(variable_name="chat_history"),
+            ("human", "{input}"),
+            MessagesPlaceholder(variable_name="agent_scratchpad"),
+        ])
+
+        # Get LLM
+        llm = self.llm_service.get_llm()
+
+        # Create agent with tools
+        if self._tools:
+            try:
+                agent = create_tool_calling_agent(llm, self._tools, prompt)
+                executor = AgentExecutor(
+                    agent=agent,
+                    tools=self._tools,
+                    verbose=False,
+                    handle_parsing_errors=True,
+                    max_iterations=5,
+                )
+            except Exception as e:
+                logger.warning(f"Could not create tool-calling agent: {e}. Using simple chain.")
+                executor = None
+        else:
+            executor = None
+
+        return executor
+
+    def get_agent_with_memory(self, memory: "AgentMemory") -> RunnableWithMessageHistory:
+        """
+        Get the agent executor wrapped with message history.
+        This enables the agent to access conversation history.
+        """
+        from .agent_memory import AgentMemory
+
+        executor = self._build_agent_executor(memory)
+
+        if executor is None:
+            # Fall back to a simple chain without tools
+            return None
+
+        # Wrap with message history
+        agent_with_history = RunnableWithMessageHistory(
+            executor,
+            lambda session_id: memory.get_langchain_history(),
+            input_messages_key="input",
+            history_messages_key="chat_history",
+        )
+
+        return agent_with_history
+
+    async def invoke_agent(
+        self,
+        message: str,
+        memory: "AgentMemory",
+        **kwargs
+    ) -> str:
+        """
+        Invoke the LangChain agent with memory support.
+        """
+        from .agent_memory import AgentMemory
+
+        try:
+            agent = self.get_agent_with_memory(memory)
+
+            if agent is None:
+                # Fallback to direct LLM call without agent
+                return await self._invoke_llm_direct(message, memory, **kwargs)
+
+            # Build input with user profile
+            user_profile = json.dumps(self._build_user_profile_for_agent())
+
+            result = await agent.ainvoke(
+                {
+                    "input": message,
+                    "agent_instructions": self._get_agent_instructions(),
+                    "user_profile": user_profile,
+                },
+                config={"configurable": {"session_id": self.user_id}}
+            )
+
+            return result.get("output", str(result))
+
+        except Exception as e:
+            logger.error(f"Error invoking agent: {e}")
+            # Fallback to direct LLM
+            return await self._invoke_llm_direct(message, memory, **kwargs)
+
+    async def _invoke_llm_direct(
+        self,
+        message: str,
+        memory: "AgentMemory",
+        **kwargs
+    ) -> str:
+        """
+        Fallback method to invoke LLM directly without agent framework.
+        Used when agent creation fails or tools are not available.
+        """
+        prompt = ChatPromptTemplate.from_template(
+            self.AGENT_SYSTEM_PROMPT + "\n\nConversation History:\n{history}\n\nUser: {input}\n\nAssistant:"
+        )
+        chain = self.llm_service.create_chain(prompt)
+
+        result = await self.llm_service.invoke_chain(chain, {
+            "agent_instructions": self._get_agent_instructions(),
+            "user_profile": json.dumps(self._build_user_profile_for_agent()),
+            "history": memory.get_history_text(10),
+            "input": message,
+        })
+
+        return result
+
+    def _build_user_profile_for_agent(self) -> Dict[str, Any]:
+        """
+        Build user profile for agent context.
+        Subclasses can override to add more data.
+        """
+        return {
+            "user_id": self.user_id,
+            **self.user_data
+        }
 
     @abstractmethod
     async def process_message(self, message: str) -> AgentResponse:

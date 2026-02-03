@@ -6,10 +6,13 @@ Jill helps recruiters and employers with:
 - Personalized outreach message generation
 - Candidate screening and evaluation
 - Interview coordination assistance
+
+Uses LangChain agent architecture with memory for context-aware conversations.
 """
 
 from typing import Any, Dict, List, Optional
 from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.tools import Tool
 import json
 import logging
 
@@ -127,6 +130,22 @@ Your response must DIRECTLY address what they said above. If they asked "how do 
 
 Response:"""
 
+    # Agent-specific instructions for LangChain agent
+    JILL_AGENT_INSTRUCTIONS = """You are Jill, an AI recruiting assistant helping employers find talent.
+
+Your capabilities include:
+1. Candidate Search - Find candidates matching job requirements
+2. Outreach - Generate personalized recruitment messages
+3. Screening - Evaluate candidates against job requirements
+4. Interview Planning - Help coordinate and prepare for interviews
+
+Always:
+- Be professional and efficient
+- Personalize outreach based on candidate profiles
+- Provide objective assessments when screening
+- Reference actual data rather than making assumptions
+"""
+
     def __init__(
         self,
         user_id: str,
@@ -134,15 +153,107 @@ Response:"""
         company_data: Optional[Dict[str, Any]] = None,
         llm_service: Optional[Any] = None
     ):
-        super().__init__(user_id, user_data, llm_service)
         self.company_data = company_data or {}
+
+        # Call parent init (this will call _setup_tools)
+        super().__init__(user_id, user_data, llm_service)
+
+        # Initialize memory with LangChain support
         self.memory = AgentMemory(user_id)
+
+    def _setup_tools(self) -> None:
+        """Setup LangChain tools for Jill agent"""
+        self._tools = [
+            Tool(
+                name="search_candidates",
+                description="Search for candidates matching job requirements. Input should be a JSON string with fields: roles, skills, locations, min_experience.",
+                func=self._tool_search_candidates,
+            ),
+            Tool(
+                name="generate_outreach",
+                description="Generate a personalized outreach message for a candidate. Input should include candidate name and key details about the opportunity.",
+                func=self._tool_generate_outreach,
+            ),
+            Tool(
+                name="screen_candidate",
+                description="Screen a candidate against job requirements. Input should include candidate details and job requirements as JSON.",
+                func=self._tool_screen_candidate,
+            ),
+            Tool(
+                name="plan_interview",
+                description="Help plan an interview including questions and evaluation criteria. Input is the role being interviewed for.",
+                func=self._tool_plan_interview,
+            ),
+            Tool(
+                name="get_company_info",
+                description="Get information about the recruiter's company. No input required.",
+                func=self._tool_get_company_info,
+            ),
+        ]
+
+    def _get_agent_instructions(self) -> str:
+        """Return Jill-specific agent instructions"""
+        return self.JILL_AGENT_INSTRUCTIONS
+
+    async def _tool_search_candidates(self, query: str) -> str:
+        """Tool function for candidate search"""
+        try:
+            criteria = json.loads(query) if query.startswith("{") else {"keywords": query}
+            candidates = await self._search_candidates(criteria)
+            return json.dumps({"candidates": candidates, "count": len(candidates)})
+        except Exception as e:
+            logger.error(f"Candidate search tool error: {e}")
+            return json.dumps({"error": str(e), "candidates": []})
+
+    async def _tool_generate_outreach(self, details: str) -> str:
+        """Tool function for generating outreach messages"""
+        return json.dumps({
+            "input": details,
+            "company": self.company_data.get("name", "Our company"),
+            "guidance": "Generate a personalized, professional outreach message."
+        })
+
+    async def _tool_screen_candidate(self, input_data: str) -> str:
+        """Tool function for screening candidates"""
+        try:
+            data = json.loads(input_data) if input_data.startswith("{") else {"query": input_data}
+            return json.dumps({
+                "candidate": data.get("candidate", {}),
+                "requirements": data.get("requirements", {}),
+                "guidance": "Evaluate the candidate objectively against the requirements."
+            })
+        except Exception as e:
+            return json.dumps({"error": str(e)})
+
+    async def _tool_plan_interview(self, role: str) -> str:
+        """Tool function for interview planning"""
+        return json.dumps({
+            "role": role,
+            "suggested_structure": [
+                "Introduction and company overview (5 min)",
+                "Background discussion (10 min)",
+                "Technical/skill assessment (20 min)",
+                "Behavioral questions (15 min)",
+                "Candidate questions (10 min)"
+            ],
+            "question_categories": ["Technical", "Behavioral", "Situational", "Culture Fit"]
+        })
+
+    async def _tool_get_company_info(self, _: str = "") -> str:
+        """Tool function to get company info"""
+        return json.dumps(self.company_data)
 
     def get_agent_type(self) -> str:
         return "JILL"
 
-    async def process_message(self, message: str) -> AgentResponse:
-        """Process a user message and generate a response"""
+    async def process_message(self, message: str, use_agent: bool = False) -> AgentResponse:
+        """
+        Process a user message and generate a response.
+
+        Args:
+            message: The user's message
+            use_agent: If True, use LangChain agent with tools. If False, use intent-based routing.
+        """
         # Add user message to memory
         self.memory.add_message("USER", message)
 
@@ -155,17 +266,32 @@ Response:"""
         # Update memory context
         self.memory.merge_context(entities)
 
-        # Route to appropriate handler
-        if intent == Intent.CANDIDATE_SEARCH:
-            response = await self._handle_candidate_search(message, entities)
-        elif intent == Intent.OUTREACH:
-            response = await self._handle_outreach(message, entities)
-        elif intent == Intent.SCREENING:
-            response = await self._handle_screening(message, entities)
-        elif intent == Intent.INTERVIEW_PREP:
-            response = await self._handle_interview_planning(message, entities)
-        else:
-            response = await self._handle_general(message)
+        # Option to use LangChain agent with tools
+        if use_agent:
+            try:
+                response_text = await self.invoke_agent(message, self.memory)
+                response = AgentResponse(
+                    message=response_text,
+                    suggestions=self._get_recruiter_suggestions(intent),
+                    metadata={"used_agent": True, "intent": intent.value}
+                )
+            except Exception as e:
+                logger.warning(f"Agent invocation failed, falling back to intent routing: {e}")
+                use_agent = False
+
+        # Use intent-based routing (default or fallback)
+        if not use_agent:
+            # Route to appropriate handler
+            if intent == Intent.CANDIDATE_SEARCH:
+                response = await self._handle_candidate_search(message, entities)
+            elif intent == Intent.OUTREACH:
+                response = await self._handle_outreach(message, entities)
+            elif intent == Intent.SCREENING:
+                response = await self._handle_screening(message, entities)
+            elif intent == Intent.INTERVIEW_PREP:
+                response = await self._handle_interview_planning(message, entities)
+            else:
+                response = await self._handle_general(message)
 
         # Add assistant response to memory
         self.memory.add_message("ASSISTANT", response.message, {
@@ -182,6 +308,14 @@ Response:"""
             response.suggestions = self._get_recruiter_suggestions(intent)
 
         return response
+
+    def _build_user_profile_for_agent(self) -> Dict[str, Any]:
+        """Build user profile for LangChain agent context"""
+        return {
+            "user_id": self.user_id,
+            "company": self.company_data,
+            **self.user_data
+        }
 
     async def _handle_candidate_search(
         self,

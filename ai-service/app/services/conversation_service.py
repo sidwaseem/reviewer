@@ -152,6 +152,132 @@ class ConversationService:
 
             return result.rowcount > 0
 
+    async def delete_conversation(
+        self,
+        conversation_id: str,
+        user_id: Optional[str] = None
+    ) -> bool:
+        """Permanently delete a conversation and all its messages"""
+        from sqlalchemy import delete
+
+        async with get_db_session() as session:
+            # First verify the conversation exists and belongs to user
+            query = select(Conversation).where(Conversation.id == conversation_id)
+            if user_id:
+                query = query.where(Conversation.userId == user_id)
+
+            result = await session.execute(query)
+            conversation = result.scalar_one_or_none()
+
+            if not conversation:
+                return False
+
+            # Delete all messages in the conversation
+            delete_messages = delete(Message).where(Message.conversationId == conversation_id)
+            await session.execute(delete_messages)
+
+            # Delete the conversation
+            delete_conv = delete(Conversation).where(Conversation.id == conversation_id)
+            await session.execute(delete_conv)
+
+            await session.commit()
+
+            logger.info(f"Deleted conversation {conversation_id} and all its messages")
+            return True
+
+    async def delete_all_conversations(
+        self,
+        user_id: str,
+        agent_type: Optional[str] = None
+    ) -> Dict[str, int]:
+        """
+        Delete all conversations and messages for a user.
+        Optionally filter by agent type.
+
+        Returns:
+            Dict with counts of deleted conversations and messages
+        """
+        from sqlalchemy import delete
+
+        async with get_db_session() as session:
+            # Get all conversation IDs for the user
+            query = select(Conversation.id).where(Conversation.userId == user_id)
+            if agent_type:
+                query = query.where(Conversation.agentType == agent_type)
+
+            result = await session.execute(query)
+            conversation_ids = [row[0] for row in result.fetchall()]
+
+            if not conversation_ids:
+                return {"conversations_deleted": 0, "messages_deleted": 0}
+
+            # Delete all messages in these conversations
+            delete_messages = delete(Message).where(Message.conversationId.in_(conversation_ids))
+            msg_result = await session.execute(delete_messages)
+            messages_deleted = msg_result.rowcount
+
+            # Delete all conversations
+            delete_convs = delete(Conversation).where(Conversation.id.in_(conversation_ids))
+            conv_result = await session.execute(delete_convs)
+            conversations_deleted = conv_result.rowcount
+
+            await session.commit()
+
+            logger.info(f"Deleted {conversations_deleted} conversations and {messages_deleted} messages for user {user_id}")
+
+            return {
+                "conversations_deleted": conversations_deleted,
+                "messages_deleted": messages_deleted
+            }
+
+    async def clear_conversation_messages(
+        self,
+        conversation_id: str,
+        user_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Clear all messages in a conversation but keep the conversation.
+        Useful for "start fresh" functionality.
+
+        Returns:
+            Dict with count of deleted messages and refreshed conversation
+        """
+        from sqlalchemy import delete
+
+        async with get_db_session() as session:
+            # Verify the conversation exists and belongs to user
+            query = select(Conversation).where(Conversation.id == conversation_id)
+            if user_id:
+                query = query.where(Conversation.userId == user_id)
+
+            result = await session.execute(query)
+            conversation = result.scalar_one_or_none()
+
+            if not conversation:
+                return None
+
+            # Delete all messages
+            delete_messages = delete(Message).where(Message.conversationId == conversation_id)
+            msg_result = await session.execute(delete_messages)
+            messages_deleted = msg_result.rowcount
+
+            # Reset conversation message count
+            stmt = (
+                update(Conversation)
+                .where(Conversation.id == conversation_id)
+                .values(messageCount=0, lastMessageAt=None, context=None)
+            )
+            await session.execute(stmt)
+
+            await session.commit()
+
+            logger.info(f"Cleared {messages_deleted} messages from conversation {conversation_id}")
+
+            return {
+                "messages_deleted": messages_deleted,
+                "conversation_id": conversation_id
+            }
+
     async def add_message(
         self,
         conversation_id: str,

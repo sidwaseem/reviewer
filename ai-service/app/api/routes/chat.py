@@ -335,28 +335,110 @@ async def submit_feedback(
 
 
 @router.delete("/{conversation_id}")
-async def end_conversation(
+async def delete_conversation(
     conversation_id: str,
-    user_id: str = Query(..., description="User ID")
+    user_id: str = Query(..., description="User ID"),
+    permanent: bool = Query(default=False, description="Permanently delete (True) or just archive (False)")
 ):
     """
-    End/archive a conversation.
+    Delete or archive a conversation.
+
+    - **permanent=False** (default): Archive the conversation (set status to COMPLETED)
+    - **permanent=True**: Permanently delete the conversation and all its messages
     """
     try:
-        success = await conversation_service.end_conversation(
-            conversation_id=conversation_id,
-            user_id=user_id
-        )
+        if permanent:
+            success = await conversation_service.delete_conversation(
+                conversation_id=conversation_id,
+                user_id=user_id
+            )
+            message = "Conversation permanently deleted"
+        else:
+            success = await conversation_service.end_conversation(
+                conversation_id=conversation_id,
+                user_id=user_id
+            )
+            message = "Conversation archived"
 
         if not success:
             raise HTTPException(status_code=404, detail="Conversation not found")
 
-        return {"success": True, "message": "Conversation ended"}
+        return {"success": True, "message": message}
 
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error ending conversation: {e}")
+        logger.error(f"Error deleting conversation: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("/all/conversations")
+async def delete_all_conversations(
+    user_id: str = Query(..., description="User ID"),
+    agent_type: Optional[str] = Query(default=None, description="Filter by agent type (JACK or JILL)"),
+    confirm: bool = Query(..., description="Must be True to confirm deletion")
+):
+    """
+    Delete ALL conversations and messages for a user.
+
+    **WARNING**: This action is irreversible!
+
+    - **confirm**: Must be set to True to confirm the deletion
+    - **agent_type**: Optional filter to only delete conversations with a specific agent
+    """
+    try:
+        if not confirm:
+            raise HTTPException(
+                status_code=400,
+                detail="You must set confirm=true to delete all conversations"
+            )
+
+        result = await conversation_service.delete_all_conversations(
+            user_id=user_id,
+            agent_type=agent_type
+        )
+
+        return {
+            "success": True,
+            "message": f"Deleted {result['conversations_deleted']} conversations and {result['messages_deleted']} messages",
+            **result
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error deleting all conversations: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("/{conversation_id}/messages")
+async def clear_conversation_messages(
+    conversation_id: str,
+    user_id: str = Query(..., description="User ID")
+):
+    """
+    Clear all messages in a conversation but keep the conversation itself.
+    Useful for "start fresh" functionality.
+    """
+    try:
+        result = await conversation_service.clear_conversation_messages(
+            conversation_id=conversation_id,
+            user_id=user_id
+        )
+
+        if result is None:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+
+        return {
+            "success": True,
+            "message": f"Cleared {result['messages_deleted']} messages from conversation",
+            **result
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error clearing conversation messages: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
