@@ -38,7 +38,7 @@ const JARVISActions: QuickAction[] = [
   },
 ];
 
-const jillActions: QuickAction[] = [
+const fridayActions: QuickAction[] = [
   {
     label: 'Find Candidates',
     prompt: 'Help me find candidates for an open position',
@@ -62,7 +62,7 @@ const jillActions: QuickAction[] = [
 ];
 
 export function QuickActions({ agentType, onSelect, disabled = false }: QuickActionsProps) {
-  const actions = agentType === 'JARVIS' ? JARVISActions : jillActions;
+  const actions = agentType === 'JARVIS' ? JARVISActions : fridayActions;
 
   return (
     <div className="grid grid-cols-2 gap-3 p-4">

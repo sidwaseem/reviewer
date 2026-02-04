@@ -38,7 +38,7 @@ The integration of Phase 4 (Proactive Matching System) and Phase 5 (Advanced Fea
 | **Missing Models** | `AuditLog` and `SystemConfig` were not present in `models.py`. | Added full model definitions matching Prisma types. |
 | **LLM Dependency** | API would return 500 errors without valid LLM keys. | Added `MockLLM` fallback with intent recognition and chat support. |
 | **Data Integrity** | Primary CVs were not always loaded into agents. | Added `_ensure_initialized` logic to agents to auto-load user context. |
-| **Seeding** | Initial seed script failed due to schema mismatches. | Fixed `sender` vs `role` and JSON serialization issues in `seed_JARVIS_jill.py`. |
+| **Seeding** | Initial seed script failed due to schema mismatches. | Fixed `sender` vs `role` and JSON serialization issues in `seed_JARVIS_friday.py`. |
 
 ---
 

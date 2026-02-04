@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-This plan outlines the integration of conversational AI career agent features (similar to JARVISandjill.ai) into the existing "Reviewer" platform. The goal is to transform the current CV analysis tool into a full-fledged AI career companion that actively helps job seekers find opportunities and assists employers in sourcing candidates.
+This plan outlines the integration of conversational AI career agent features into the existing "Reviewer" platform. The goal is to transform the current CV analysis tool into a full-fledged AI career companion that actively helps job seekers find opportunities and assists employers in sourcing candidates.
 
 ---
 
@@ -37,7 +37,7 @@ ai-service/app/
 ├── agents/
 │   ├── base_agent.py           # Base conversational agent class
 │   ├── JARVIS_agent.py           # Job seeker assistant (JARVIS)
-│   ├── jill_agent.py           # Recruiter assistant (Friday)
+│   ├── friday_agent.py           # Recruiter assistant (Friday)
 │   └── agent_memory.py         # Conversation memory management
 ├── services/
 │   ├── conversation_service.py # Chat session management
@@ -285,7 +285,7 @@ class ProfileOptimizationService:
 **Implementation:**
 
 ```python
-# ai-service/app/agents/jill_agent.py
+# ai-service/app/agents/friday_agent.py
 
 class FridayAgent:
     """AI Recruiter Agent for Employers"""

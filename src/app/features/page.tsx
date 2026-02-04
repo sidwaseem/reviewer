@@ -79,7 +79,7 @@ export default function FeaturesPage() {
 
   const recruiterFeatures = [
     {
-      id: 'chat-jill',
+      id: 'chat-friday',
       name: 'Chat with Friday',
       description: 'Your AI recruiting assistant for sourcing and hiring',
       icon: MessageCircle,

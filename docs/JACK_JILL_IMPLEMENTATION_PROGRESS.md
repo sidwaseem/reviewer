@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document tracks the implementation progress of conversational AI agents (JARVIS & Friday) similar to JARVISandjill.ai features.
+This document tracks the implementation progress of conversational AI agents (JARVIS & Friday).
 
 ---
 
@@ -86,7 +86,7 @@ This document tracks the implementation progress of conversational AI agents (JA
 - [x] Candidate screening against job requirements
 
 **Files Created:**
-- `ai-service/app/agents/jill_agent.py`
+- `ai-service/app/agents/friday_agent.py`
 
 ### Friday Features
 - [x] Candidate sourcing assistance
@@ -188,7 +188,7 @@ ai-service/app/agents/__init__.py
 ai-service/app/agents/base_agent.py
 ai-service/app/agents/agent_memory.py
 ai-service/app/agents/JARVIS_agent.py
-ai-service/app/agents/jill_agent.py
+ai-service/app/agents/friday_agent.py
 ai-service/app/api/routes/chat.py
 ai-service/app/schemas/chat_schemas.py
 ai-service/app/services/conversation_service.py
@@ -482,7 +482,7 @@ OPENAI_API_KEY=your_openai_api_key
 
 **Files Modified:**
 - `ai-service/app/agents/JARVIS_agent.py` - All prompts updated
-- `ai-service/app/agents/jill_agent.py` - All prompts updated
+- `ai-service/app/agents/friday_agent.py` - All prompts updated
 - `ai-service/app/agents/base_agent.py` - Updated intent classification
 
 ### CV Access Safeguards
@@ -493,7 +493,7 @@ OPENAI_API_KEY=your_openai_api_key
 
 **Files Modified:**
 - `ai-service/app/agents/JARVIS_agent.py` - CV availability checks
-- `ai-service/app/agents/jill_agent.py` - Candidate CV validation
+- `ai-service/app/agents/friday_agent.py` - Candidate CV validation
 
 ### CV Parser Rate Limiting Fix
 - [x] Added delays between LLM calls to prevent Gemini rate limiting
