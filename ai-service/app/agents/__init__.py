@@ -1,16 +1,16 @@
 """
-AI Agents module for Jack & Jill conversational assistants.
+AI Agents module for Jarvis & Friday conversational assistants.
 
-Jack - AI Career Agent for Job Seekers
-Jill - AI Recruiter Agent for Employers
+Jarvis - AI Career Agent for Job Seekers
+Friday - AI Recruiter Agent for Employers
 
 Uses LangChain agent architecture with memory for context-aware conversations.
 """
 
 from .base_agent import BaseAgent, AgentResponse, Intent
 from .agent_memory import AgentMemory, LangChainChatHistory, MemoryMessage
-from .jack_agent import JackAgent
-from .jill_agent import JillAgent
+from .jarvis_agent import JarvisAgent
+from .friday_agent import FridayAgent
 
 __all__ = [
     "BaseAgent",
@@ -19,6 +19,6 @@ __all__ = [
     "AgentMemory",
     "LangChainChatHistory",
     "MemoryMessage",
-    "JackAgent",
-    "JillAgent",
+    "JarvisAgent",
+    "FridayAgent",
 ]

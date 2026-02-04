@@ -302,11 +302,11 @@ Led a team of 5 engineers"
                   <h3 className="font-semibold text-gray-900 dark:text-white">
                     Get Writing Help
                   </h3>
-                  <p className="text-sm text-gray-500">Chat with Jack</p>
+                  <p className="text-sm text-gray-500">Chat with JARVIS</p>
                 </div>
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                Need help refining your cover letter? Jack can help you improve specific sections or answer questions.
+                Need help refining your cover letter? JARVIS can help you improve specific sections or answer questions.
               </p>
               <span className="inline-flex items-center text-sm font-medium text-purple-600 group-hover:translate-x-1 transition-transform">
                 Start Chat

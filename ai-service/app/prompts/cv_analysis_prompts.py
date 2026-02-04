@@ -112,3 +112,28 @@ Return ONLY a valid JSON object with the following structure:
 Use null for missing fields and empty arrays if no data is found."""),
     ("user", "CV Text:\n{cv_text}")
 ])
+
+
+# =============================================================================
+# OPTIMIZED PROMPTS FOR LOCAL LLMs (shorter, more focused)
+# =============================================================================
+
+# Shorter summary prompt for faster processing
+SUMMARY_PROMPT_SHORT = ChatPromptTemplate.from_messages([
+    ("system", """Write a 2-sentence professional summary for this candidate. Focus on experience level and main skills. Return ONLY the summary text."""),
+    ("user", "{cv_text}")
+])
+
+# Combined extraction prompt - does everything in ONE call (fastest for local LLMs)
+COMBINED_EXTRACTION_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", """Extract key information from this CV. Return ONLY valid JSON:
+{{
+    "summary": "2-sentence professional summary",
+    "work_experience": [{{"company": "X", "role": "Y", "duration": "Z", "achievements": []}}],
+    "education": [{{"institution": "X", "degree": "Y", "field": "Z", "year": "2020"}}],
+    "skills": {{"technical": [], "soft": [], "tools": []}},
+    "certifications": []
+}}
+Be concise. Use empty arrays if data not found."""),
+    ("user", "{cv_text}")
+])

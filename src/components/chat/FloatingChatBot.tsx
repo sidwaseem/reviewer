@@ -10,7 +10,7 @@ import { AgentType } from '@/types/chat';
 export function FloatingChatBot() {
   const { data: session } = useSession();
   const [isOpen, setIsOpen] = useState(false);
-  const [agentType, setAgentType] = useState<AgentType>('JACK');
+  const [agentType, setAgentType] = useState<AgentType>('JARVIS');
   const [showAgentPicker, setShowAgentPicker] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>();
 
@@ -58,15 +58,15 @@ export function FloatingChatBot() {
           </div>
 
           <div className="space-y-2">
-            {/* Jack Button */}
+            {/* JARVIS Button */}
             <button
-              onClick={() => handleSelectAgent('JACK')}
+              onClick={() => handleSelectAgent('JARVIS')}
               className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-900/20 border border-transparent hover:border-blue-200 dark:hover:border-blue-800 transition-all"
             >
-              <AgentAvatar agentType="JACK" size="md" />
+              <AgentAvatar agentType="JARVIS" size="md" />
               <div className="text-left">
                 <div className="font-medium text-gray-900 dark:text-white">
-                  Jack
+                  JARVIS
                 </div>
                 <div className="text-xs text-gray-500 dark:text-gray-400">
                   Career Assistant - Job search, interviews, salary
@@ -74,15 +74,15 @@ export function FloatingChatBot() {
               </div>
             </button>
 
-            {/* Jill Button */}
+            {/* Friday Button */}
             <button
-              onClick={() => handleSelectAgent('JILL')}
+              onClick={() => handleSelectAgent('FRIDAY')}
               className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-purple-50 dark:hover:bg-purple-900/20 border border-transparent hover:border-purple-200 dark:hover:border-purple-800 transition-all"
             >
-              <AgentAvatar agentType="JILL" size="md" />
+              <AgentAvatar agentType="FRIDAY" size="md" />
               <div className="text-left">
                 <div className="font-medium text-gray-900 dark:text-white">
-                  Jill
+                  Friday
                 </div>
                 <div className="text-xs text-gray-500 dark:text-gray-400">
                   Recruiter Assistant - Sourcing, outreach, screening

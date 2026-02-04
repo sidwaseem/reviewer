@@ -2,7 +2,8 @@
 CV Analysis API Routes.
 Works with the shared Prisma schema from the Next.js app.
 """
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_
 from app.db import (
@@ -31,11 +32,16 @@ router = APIRouter()
 @router.post("/analyze/{cv_id}", response_model=CVAnalysisResponse)
 async def analyze_cv(
     cv_id: str,
+    force: bool = Query(default=False, description="Force fresh analysis, bypassing any cached data"),
+    mode: str = Query(default="fast", description="Parsing mode: 'ultra_fast' (1 LLM call), 'fast' (2-3 calls), 'full' (4 calls)"),
     db: AsyncSession = Depends(get_db)
 ):
     """
     Analyze a CV that was uploaded via the Next.js app.
     Extracts information, calculates ATS score, and stores analysis.
+
+    - **force=true**: Regenerate analysis from scratch
+    - **mode**: Parsing speed - 'ultra_fast' for local LLMs, 'fast' (default), 'full' for cloud LLMs
     """
     try:
         # Get CV from database (created by Next.js app)
@@ -56,8 +62,8 @@ async def analyze_cv(
         await db.commit()
 
         try:
-            # Parse CV using LangChain
-            summary, personal_info, professional_info, skills = await cv_parser.parse_cv(cv.rawText)
+            # Parse CV using LangChain (with configurable mode for local LLM optimization)
+            summary, personal_info, professional_info, skills = await cv_parser.parse_cv(cv.rawText, mode=mode)
 
             # Calculate ATS score
             ats_score, ats_breakdown, ats_suggestions = ats_scorer.calculate_ats_score(
@@ -122,7 +128,7 @@ async def analyze_cv(
             await db.commit()
             await db.refresh(analysis)
 
-            return CVAnalysisResponse(
+            response_data = CVAnalysisResponse(
                 cv_id=cv_id,
                 summary=summary,
                 personal_info=personal_info,
@@ -133,6 +139,16 @@ async def analyze_cv(
                 ats_suggestions=ats_suggestions,
                 status=CVStatusEnum(cv.status),
                 created_at=analysis.createdAt
+            )
+
+            # Return with cache-control headers to prevent caching
+            return JSONResponse(
+                content=response_data.model_dump(mode="json"),
+                headers={
+                    "Cache-Control": "no-cache, no-store, must-revalidate",
+                    "Pragma": "no-cache",
+                    "Expires": "0"
+                }
             )
 
         except Exception as e:
@@ -192,7 +208,7 @@ async def get_cv_analysis(
         skills = Skills(**findings.get("skills", {})) if findings.get("skills") else None
         ats_breakdown = ATSBreakdown(**findings.get("ats_breakdown", {})) if findings.get("ats_breakdown") else None
 
-        return CVAnalysisResponse(
+        response_data = CVAnalysisResponse(
             cv_id=cv_id,
             summary=analysis.summary,
             personal_info=personal_info,
@@ -203,6 +219,16 @@ async def get_cv_analysis(
             ats_suggestions=recommendations,
             status=CVStatusEnum(cv.status),
             created_at=analysis.createdAt
+        )
+
+        # Return with cache-control headers to prevent caching
+        return JSONResponse(
+            content=response_data.model_dump(mode="json"),
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0"
+            }
         )
 
     except HTTPException:

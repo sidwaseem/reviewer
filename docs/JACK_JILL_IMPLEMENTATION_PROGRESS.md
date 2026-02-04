@@ -1,8 +1,8 @@
-# Jack & Jill AI Integration - Implementation Progress
+# JARVIS & Friday AI Integration - Implementation Progress
 
 ## Overview
 
-This document tracks the implementation progress of conversational AI agents (Jack & Jill) similar to jackandjill.ai features.
+This document tracks the implementation progress of conversational AI agents (JARVIS & Friday) similar to JARVISandjill.ai features.
 
 ---
 
@@ -43,10 +43,10 @@ This document tracks the implementation progress of conversational AI agents (Ja
 
 ---
 
-## Phase 2: Jack Agent - Job Seeker Assistant (COMPLETED)
+## Phase 2: JARVIS Agent - Job Seeker Assistant (COMPLETED)
 
-### Jack Agent Implementation
-- [x] Created `JackAgent` class extending `BaseAgent`
+### JARVIS Agent Implementation
+- [x] Created `JARVISAgent` class extending `BaseAgent`
 - [x] Implemented intent handlers:
   - [x] `_handle_job_search` - Conversational job search
   - [x] `_handle_career_advice` - Career guidance
@@ -60,9 +60,9 @@ This document tracks the implementation progress of conversational AI agents (Ja
 - [x] Suggestion generation based on intent
 
 **Files Created:**
-- `ai-service/app/agents/jack_agent.py`
+- `ai-service/app/agents/JARVIS_agent.py`
 
-### Jack Features
+### JARVIS Features
 - [x] Natural language job search
 - [x] Personalized job recommendations
 - [x] Career coaching responses
@@ -72,10 +72,10 @@ This document tracks the implementation progress of conversational AI agents (Ja
 
 ---
 
-## Phase 3: Jill Agent - Recruiter Assistant (COMPLETED)
+## Phase 3: Friday Agent - Recruiter Assistant (COMPLETED)
 
-### Jill Agent Implementation
-- [x] Created `JillAgent` class extending `BaseAgent`
+### Friday Agent Implementation
+- [x] Created `FridayAgent` class extending `BaseAgent`
 - [x] Implemented intent handlers:
   - [x] `_handle_candidate_search` - Find matching candidates
   - [x] `_handle_outreach` - Generate outreach messages
@@ -88,7 +88,7 @@ This document tracks the implementation progress of conversational AI agents (Ja
 **Files Created:**
 - `ai-service/app/agents/jill_agent.py`
 
-### Jill Features
+### Friday Features
 - [x] Candidate sourcing assistance
 - [x] Personalized outreach message generation
 - [x] Candidate screening and evaluation
@@ -138,7 +138,7 @@ This document tracks the implementation progress of conversational AI agents (Ja
 ### TypeScript Types
 - [x] Chat message types
 - [x] Conversation types
-- [x] Agent types (JACK, JILL)
+- [x] Agent types (JARVIS, FRIDAY)
 - [x] API request/response types
 - [x] Job and Candidate suggestion types
 
@@ -150,7 +150,7 @@ This document tracks the implementation progress of conversational AI agents (Ja
 - [x] `ChatMessage` - Message bubble with timestamp
 - [x] `ChatInput` - Input with suggestions and send button
 - [x] `ChatSidebar` - Conversation list with filters
-- [x] `AgentAvatar` - Jack/Jill avatars
+- [x] `AgentAvatar` - JARVIS/Friday avatars
 - [x] `QuickActions` - Starter prompts for each agent
 - [x] `JobSuggestionCard` - Mini job card in chat
 - [x] `CandidateSuggestionCard` - Mini candidate card in chat
@@ -169,7 +169,7 @@ This document tracks the implementation progress of conversational AI agents (Ja
 ### Chat Page
 - [x] Full-page chat interface
 - [x] Sidebar with conversation history
-- [x] Agent toggle (Jack/Jill)
+- [x] Agent toggle (JARVIS/Friday)
 - [x] Responsive design
 - [x] Authentication check
 
@@ -187,7 +187,7 @@ This document tracks the implementation progress of conversational AI agents (Ja
 ai-service/app/agents/__init__.py
 ai-service/app/agents/base_agent.py
 ai-service/app/agents/agent_memory.py
-ai-service/app/agents/jack_agent.py
+ai-service/app/agents/JARVIS_agent.py
 ai-service/app/agents/jill_agent.py
 ai-service/app/api/routes/chat.py
 ai-service/app/schemas/chat_schemas.py
@@ -275,18 +275,18 @@ OPENAI_API_KEY=your_openai_api_key
 
 ## Testing
 
-### Test Jack Agent
+### Test JARVIS Agent
 1. Navigate to `/chat`
-2. Click "Chat with Jack"
+2. Click "Chat with JARVIS"
 3. Try prompts:
    - "Help me find software engineering jobs"
    - "I need interview preparation tips"
    - "Can you review my CV?"
    - "What's a good salary for a senior developer?"
 
-### Test Jill Agent
+### Test Friday Agent
 1. Navigate to `/chat`
-2. Click "Chat with Jill"
+2. Click "Chat with Friday"
 3. Try prompts:
    - "Help me find candidates for a React developer role"
    - "Draft an outreach message to a candidate"
@@ -326,7 +326,7 @@ OPENAI_API_KEY=your_openai_api_key
 
 **Files Created/Modified:**
 - `ai-service/app/services/mock_interview_service.py` - Core logic
-- `ai-service/app/agents/jack_agent.py` - Integrated interview prep
+- `ai-service/app/agents/JARVIS_agent.py` - Integrated interview prep
 
 ### Salary Negotiation & Market Data
 - [x] Interactive negotiation practice scenarios
@@ -335,16 +335,16 @@ OPENAI_API_KEY=your_openai_api_key
 
 **Files Created/Modified:**
 - `ai-service/app/services/salary_negotiation_service.py`
-- `ai-service/app/agents/jack_agent.py` - Integrated negotiation practice
+- `ai-service/app/agents/JARVIS_agent.py` - Integrated negotiation practice
 
 ### Application Assistance
 - [x] Company research and culture insights
 - [x] Application tracking and history analysis
-- [x] Integrated with Jack Agent for conversational access
+- [x] Integrated with JARVIS Agent for conversational access
 
 **Files Created/Modified:**
 - `ai-service/app/services/application_assistant_service.py`
-- `ai-service/app/agents/jack_agent.py` - Integrated company research
+- `ai-service/app/agents/JARVIS_agent.py` - Integrated company research
 
 ---
 
@@ -370,7 +370,7 @@ OPENAI_API_KEY=your_openai_api_key
 ┌──────────────────────────────────────────────────────────────────┐
 │                 PYTHON AI SERVICE (FastAPI)                       │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────────┐  │
-│  │ JackAgent   │  │ JillAgent   │  │ ConversationService     │  │
+│  │ JARVISAgent   │  │ FridayAgent   │  │ ConversationService     │  │
 │  │ (Job Seeker)│  │ (Recruiter) │  │ (DB Operations)         │  │
 │  └──────┬──────┘  └──────┬──────┘  └─────────────────────────┘  │
 │         │                │                                       │
@@ -406,13 +406,13 @@ OPENAI_API_KEY=your_openai_api_key
 - `ai-service/app/api/routes/chat.py` - Better error handling
 - `src/components/chat/ChatInterface.tsx` - Fixed response mapping
 
-### Jack Agent CV Integration Fix
+### JARVIS Agent CV Integration Fix
 - [x] Added fallback to load ANY CV if no primary CV is found
 - [x] Updated error message to direct users to Dashboard/CV section (no upload in chat)
 - [x] Agent now properly loads user's CV from database for personalized advice
 
 **Files Modified:**
-- `ai-service/app/agents/jack_agent.py` - CV loading fallback + improved messages
+- `ai-service/app/agents/JARVIS_agent.py` - CV loading fallback + improved messages
 
 ### CV Management Enhancements
 - [x] Added **Re-upload CV** feature with confirmation dialog
@@ -466,8 +466,8 @@ OPENAI_API_KEY=your_openai_api_key
 - `.gitignore` - Added uploads directory exclusion
 
 ### Agent Prompt Improvements
-- [x] Updated Jack prompts to directly respond to user's specific questions
-- [x] Updated Jill prompts to directly respond to recruiter's specific requests
+- [x] Updated JARVIS prompts to directly respond to user's specific questions
+- [x] Updated Friday prompts to directly respond to recruiter's specific requests
 - [x] Added anti-hallucination rules to prevent generating content without CV data
 - [x] Removed templated responses in favor of contextual answers
 - [x] Added explicit instructions to reference actual CV content only
@@ -481,7 +481,7 @@ OPENAI_API_KEY=your_openai_api_key
 - `CV_HELP_PROMPT` - References actual CV content only
 
 **Files Modified:**
-- `ai-service/app/agents/jack_agent.py` - All prompts updated
+- `ai-service/app/agents/JARVIS_agent.py` - All prompts updated
 - `ai-service/app/agents/jill_agent.py` - All prompts updated
 - `ai-service/app/agents/base_agent.py` - Updated intent classification
 
@@ -492,7 +492,7 @@ OPENAI_API_KEY=your_openai_api_key
 - [x] CV must be re-uploaded/re-analyzed if content not accessible
 
 **Files Modified:**
-- `ai-service/app/agents/jack_agent.py` - CV availability checks
+- `ai-service/app/agents/JARVIS_agent.py` - CV availability checks
 - `ai-service/app/agents/jill_agent.py` - Candidate CV validation
 
 ### CV Parser Rate Limiting Fix
@@ -547,8 +547,8 @@ ai-service/uploads/cvs/{userId}/{timestamp}_{filename}
 **Phases 1-7 are now complete.** The implementation includes:
 
 1. **Full chat infrastructure** with database models, API routes, and frontend components
-2. **Jack agent** for job seekers with job search, career advice, and interview prep
-3. **Jill agent** for recruiters with candidate search, outreach, and screening
+2. **JARVIS agent** for job seekers with job search, career advice, and interview prep
+3. **Friday agent** for recruiters with candidate search, outreach, and screening
 4. **Proactive matching system** with real-time job ingestion and email notifications
 5. **Advanced features** including mock interviews, salary negotiation, and company research
 6. **Responsive chat UI** with conversation history and agent switching

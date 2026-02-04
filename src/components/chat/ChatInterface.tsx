@@ -293,7 +293,7 @@ export function ChatInterface({
       {/* Header */}
       <div
         className={`flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700 ${
-          agentType === 'JACK'
+          agentType === 'JARVIS'
             ? 'bg-blue-50 dark:bg-blue-900/20'
             : 'bg-purple-50 dark:bg-purple-900/20'
         } rounded-t-2xl`}
@@ -302,10 +302,10 @@ export function ChatInterface({
           <AgentAvatar agentType={agentType} size="md" />
           <div>
             <h3 className="font-semibold text-gray-900 dark:text-gray-100">
-              {agentType === 'JACK' ? 'Jack' : 'Jill'}
+              {agentType === 'JARVIS' ? 'JARVIS' : 'Friday'}
             </h3>
             <p className="text-xs text-gray-500">
-              {agentType === 'JACK' ? 'Career Assistant' : 'Recruiter Assistant'}
+              {agentType === 'JARVIS' ? 'Career Assistant' : 'Recruiter Assistant'}
             </p>
           </div>
         </div>
@@ -346,10 +346,10 @@ export function ChatInterface({
             <div className="text-center py-8">
               <AgentAvatar agentType={agentType} size="lg" />
               <h4 className="mt-4 text-lg font-medium text-gray-900 dark:text-gray-100">
-                Hi! I'm {agentType === 'JACK' ? 'Jack' : 'Jill'}
+                Hi! I'm {agentType === 'JARVIS' ? 'JARVIS' : 'Friday'}
               </h4>
               <p className="text-gray-500 text-sm mt-1">
-                {agentType === 'JACK'
+                {agentType === 'JARVIS'
                   ? "I'm here to help you with your job search and career"
                   : "I'm here to help you find and connect with great candidates"}
               </p>
@@ -396,7 +396,7 @@ export function ChatInterface({
         isLoading={isLoading}
         suggestions={suggestions}
         placeholder={
-          agentType === 'JACK'
+          agentType === 'JARVIS'
             ? 'Ask about jobs, careers, interviews...'
             : 'Ask about candidates, outreach, hiring...'
         }

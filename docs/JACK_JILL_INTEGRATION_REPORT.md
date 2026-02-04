@@ -1,11 +1,11 @@
-# Jack & Jill AI Integration - Final Implementation Report
+# JARVIS & Friday AI Integration - Final Implementation Report
 
 **Date:** January 31, 2026  
 **Status:** Completed & Verified  
 **Project:** Reviewer AI Service Integration
 
 ## Executive Summary
-The integration of Phase 4 (Proactive Matching System) and Phase 5 (Advanced Features) for the Jack & Jill AI assistants has been successfully completed. All critical infrastructure issues, database conflicts, and missing model definitions have been resolved. The system is now fully operational with end-to-end support for job seekers (Jack) and recruiters (Jill).
+The integration of Phase 4 (Proactive Matching System) and Phase 5 (Advanced Features) for the JARVIS & Friday AI assistants has been successfully completed. All critical infrastructure issues, database conflicts, and missing model definitions have been resolved. The system is now fully operational with end-to-end support for job seekers (JARVIS) and recruiters (Friday).
 
 ---
 
@@ -20,8 +20,8 @@ The integration of Phase 4 (Proactive Matching System) and Phase 5 (Advanced Fea
 ### Phase 5: Advanced Features
 - **Mock Interviews**: Launched the `MockInterviewService` providing interactive technical and behavioral interview practice with AI scoring and feedback.
 - **Salary Negotiation**: Implemented `SalaryNegotiationService` offering market rate benchmarks (San Francisco, London, etc.) and AI-coached negotiation scenarios.
-- **Company Research**: Integrated company analysis capabilities into `JackAgent` to help candidates prepare for specific employer interactions.
-- **Recruiter Tools**: Enhanced `JillAgent` with candidate sourcing, automated outreach drafting, and screening evaluation.
+- **Company Research**: Integrated company analysis capabilities into `JARVISAgent` to help candidates prepare for specific employer interactions.
+- **Recruiter Tools**: Enhanced `FridayAgent` with candidate sourcing, automated outreach drafting, and screening evaluation.
 
 ### Infrastructure & Resilience
 - **Database Conflict Resolution**: Fixed a critical SQLAlchemy reserved keyword conflict with the `metadata` field by renaming it to `metaData` in the ORM while preserving the database schema.
@@ -38,7 +38,7 @@ The integration of Phase 4 (Proactive Matching System) and Phase 5 (Advanced Fea
 | **Missing Models** | `AuditLog` and `SystemConfig` were not present in `models.py`. | Added full model definitions matching Prisma types. |
 | **LLM Dependency** | API would return 500 errors without valid LLM keys. | Added `MockLLM` fallback with intent recognition and chat support. |
 | **Data Integrity** | Primary CVs were not always loaded into agents. | Added `_ensure_initialized` logic to agents to auto-load user context. |
-| **Seeding** | Initial seed script failed due to schema mismatches. | Fixed `sender` vs `role` and JSON serialization issues in `seed_jack_jill.py`. |
+| **Seeding** | Initial seed script failed due to schema mismatches. | Fixed `sender` vs `role` and JSON serialization issues in `seed_JARVIS_jill.py`. |
 
 ---
 
@@ -47,7 +47,7 @@ The integration of Phase 4 (Proactive Matching System) and Phase 5 (Advanced Fea
 ### API & Chat Functionality
 - **Endpoint**: `POST /api/chat/start` - **PASS**
 - **Endpoint**: `POST /api/chat/message` - **PASS**
-- **Jack Agent Response**: Successfully classifies intents for "job search", "interview prep", and "general advice".
+- **JARVIS Agent Response**: Successfully classifies intents for "job search", "interview prep", and "general advice".
 
 ### Service Integration
 - **Job Ingestion**: Successfully synced 12 jobs from mock sources.
@@ -134,7 +134,7 @@ The integration of Phase 4 (Proactive Matching System) and Phase 5 (Advanced Fea
 - `src/components/cv/CVDetailView.tsx` - Added re-upload modal, re-analyze button, notifications
 - `src/components/cv/CVListActions.tsx` - Added re-analyze to dropdown menu
 - `src/app/api/cv/upload/route.ts` - Support for CV replacement via `cvId` parameter
-- `ai-service/app/agents/jack_agent.py` - CV loading fallback, improved error messages
+- `ai-service/app/agents/JARVIS_agent.py` - CV loading fallback, improved error messages
 - `ai-service/app/services/conversation_service.py` - User validation before DB operations
 - `ai-service/app/api/routes/chat.py` - Better error handling for missing users
 
@@ -241,8 +241,8 @@ AWS_SECRET_ACCESS_KEY=your-secret-key
 | AI Service (FastAPI) | ✅ Running | 2.3.0 |
 | Next.js Frontend | ✅ Ready | 1.0.0 |
 | PostgreSQL Database | ✅ Connected | - |
-| Jack Agent | ✅ Enhanced | Improved prompts + CV safeguards |
-| Jill Agent | ✅ Enhanced | Improved prompts + validation |
+| JARVIS Agent | ✅ Enhanced | Improved prompts + CV safeguards |
+| Friday Agent | ✅ Enhanced | Improved prompts + validation |
 | CV Management | ✅ Enhanced | S3 storage + local fallback |
 | Chat System | ✅ Fixed | Direct response prompts |
 | S3 Storage | ✅ Ready | With local fallback |

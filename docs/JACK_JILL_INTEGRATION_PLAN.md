@@ -1,8 +1,8 @@
-# Integration Plan: Jack & Jill AI Features
+# Integration Plan: JARVIS & Friday AI Features
 
 ## Executive Summary
 
-This plan outlines the integration of conversational AI career agent features (similar to jackandjill.ai) into the existing "Reviewer" platform. The goal is to transform the current CV analysis tool into a full-fledged AI career companion that actively helps job seekers find opportunities and assists employers in sourcing candidates.
+This plan outlines the integration of conversational AI career agent features (similar to JARVISandjill.ai) into the existing "Reviewer" platform. The goal is to transform the current CV analysis tool into a full-fledged AI career companion that actively helps job seekers find opportunities and assists employers in sourcing candidates.
 
 ---
 
@@ -16,7 +16,7 @@ This plan outlines the integration of conversational AI career agent features (s
 - Career recommendations
 - Interview scheduling
 
-### What Jack & Jill Offers (Target Features)
+### What JARVIS & Friday Offers (Target Features)
 - **Conversational job discovery** - Natural dialogue for job search
 - **Proactive job matching** - 10,000+ new positions hourly
 - **AI career coaching** - Salary benchmarking, mock interviews
@@ -36,8 +36,8 @@ This plan outlines the integration of conversational AI career agent features (s
 ai-service/app/
 ├── agents/
 │   ├── base_agent.py           # Base conversational agent class
-│   ├── jack_agent.py           # Job seeker assistant (Jack)
-│   ├── jill_agent.py           # Recruiter assistant (Jill)
+│   ├── JARVIS_agent.py           # Job seeker assistant (JARVIS)
+│   ├── jill_agent.py           # Recruiter assistant (Friday)
 │   └── agent_memory.py         # Conversation memory management
 ├── services/
 │   ├── conversation_service.py # Chat session management
@@ -49,7 +49,7 @@ ai-service/app/
 model Conversation {
   id            String   @id @default(cuid())
   userId        String
-  agentType     AgentType @default(JACK)
+  agentType     AgentType @default(JARVIS)
   status        ConversationStatus @default(ACTIVE)
   context       Json?    // Stored conversation context
   createdAt     DateTime @default(now())
@@ -75,8 +75,8 @@ model Message {
 }
 
 enum AgentType {
-  JACK    // Job seeker assistant
-  JILL    // Recruiter assistant
+  JARVIS    // Job seeker assistant
+  FRIDAY    // Recruiter assistant
 }
 
 enum MessageRole {
@@ -107,14 +107,14 @@ src/components/chat/
 ├── ChatInterface.tsx           # Main chat UI
 ├── ChatMessage.tsx             # Message bubble
 ├── ChatInput.tsx               # Input with suggestions
-├── AgentAvatar.tsx             # Jack/Jill avatars
+├── AgentAvatar.tsx             # JARVIS/Friday avatars
 ├── QuickActions.tsx            # Suggested actions
 └── ChatSidebar.tsx             # Conversation list
 ```
 
 ---
 
-### Phase 2: Jack - Job Seeker Agent (3-4 weeks)
+### Phase 2: JARVIS - Job Seeker Agent (3-4 weeks)
 
 #### 2.1 Conversational Job Discovery
 
@@ -127,9 +127,9 @@ src/components/chat/
 **Implementation:**
 
 ```python
-# ai-service/app/agents/jack_agent.py
+# ai-service/app/agents/JARVIS_agent.py
 
-class JackAgent:
+class JARVISAgent:
     """AI Career Agent for Job Seekers"""
 
     def __init__(self, user_id: str, cv_data: dict):
@@ -272,7 +272,7 @@ class ProfileOptimizationService:
 
 ---
 
-### Phase 3: Jill - Recruiter Agent (3-4 weeks)
+### Phase 3: Friday - Recruiter Agent (3-4 weeks)
 
 #### 3.1 Candidate Sourcing
 
@@ -287,7 +287,7 @@ class ProfileOptimizationService:
 ```python
 # ai-service/app/agents/jill_agent.py
 
-class JillAgent:
+class FridayAgent:
     """AI Recruiter Agent for Employers"""
 
     def __init__(self, employer_id: str, company_data: dict):
@@ -630,7 +630,7 @@ class NegotiationCoachService:
 │                         FRONTEND (Next.js)                          │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐  │
 │  │ Chat UI      │  │ Dashboard    │  │ Job Search / Matching    │  │
-│  │ (Jack/Jill)  │  │ Analytics    │  │ Application Tracker      │  │
+│  │ (JARVIS/Friday)  │  │ Analytics    │  │ Application Tracker      │  │
 │  └──────┬───────┘  └──────┬───────┘  └────────────┬─────────────┘  │
 └─────────┼─────────────────┼────────────────────────┼────────────────┘
           │                 │                        │
@@ -645,7 +645,7 @@ class NegotiationCoachService:
           ▼                       ▼                       ▼
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────────┐
 │  AGENT SERVICE  │    │  MATCHING SVC   │    │  BACKGROUND WORKERS │
-│  (Jack & Jill)  │    │  (Job/Candidate)│    │  (Job Aggregation)  │
+│  (JARVIS & Friday)  │    │  (Job/Candidate)│    │  (Job Aggregation)  │
 │                 │    │                 │    │                     │
 │  - Chat Engine  │    │  - Job Matcher  │    │  - Job Ingestion    │
 │  - Intent NLU   │    │  - CV Matcher   │    │  - Email Sender     │
@@ -699,7 +699,7 @@ class NegotiationCoachService:
 
 ### Chat & Agent APIs
 ```
-POST   /api/chat/start              # Start conversation with Jack/Jill
+POST   /api/chat/start              # Start conversation with JARVIS/Friday
 POST   /api/chat/message            # Send message
 GET    /api/chat/history/:id        # Get conversation history
 POST   /api/chat/feedback           # Rate response
@@ -716,7 +716,7 @@ POST   /api/coaching/cover-letter            # Generate cover letter
 POST   /api/coaching/linkedin-optimize       # Get LinkedIn tips
 ```
 
-### Recruiter APIs (Jill)
+### Recruiter APIs (Friday)
 ```
 POST   /api/recruiter/search               # Search candidates
 POST   /api/recruiter/outreach             # Generate outreach
@@ -737,13 +737,13 @@ GET    /api/jobs/market-trends             # Market insights
 ## Implementation Priority
 
 ### High Priority (MVP)
-1. Chat interface with Jack agent
+1. Chat interface with JARVIS agent
 2. Conversational job search
 3. Basic career coaching (CV tips)
 4. Email notifications for matches
 
 ### Medium Priority
-5. Jill recruiter agent
+5. Friday recruiter agent
 6. Mock interview system
 7. Salary benchmarking
 8. Job aggregation from external sources
@@ -761,8 +761,8 @@ GET    /api/jobs/market-trends             # Market insights
 | Phase | Duration | Key Deliverables |
 |-------|----------|------------------|
 | Phase 1 | 2-3 weeks | Chat infrastructure, agent framework |
-| Phase 2 | 3-4 weeks | Jack agent, job search, career coaching |
-| Phase 3 | 3-4 weeks | Jill agent, candidate sourcing |
+| Phase 2 | 3-4 weeks | JARVIS agent, job search, career coaching |
+| Phase 3 | 3-4 weeks | Friday agent, candidate sourcing |
 | Phase 4 | 2-3 weeks | Job aggregation, email system |
 | Phase 5 | 4-6 weeks | Advanced features, polish |
 
@@ -776,7 +776,7 @@ GET    /api/jobs/market-trends             # Market insights
 2. **Set up development environment** for Phase 1
 3. **Create database migrations** for new schema
 4. **Implement chat infrastructure**
-5. **Build Jack agent MVP**
+5. **Build JARVIS agent MVP**
 6. **Iterate based on user feedback**
 
 ---

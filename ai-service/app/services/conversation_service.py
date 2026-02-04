@@ -30,7 +30,7 @@ class ConversationService:
     async def create_conversation(
         self,
         user_id: str,
-        agent_type: str = "JACK",
+        agent_type: str = "JARVIS",
         title: Optional[str] = None,
         initial_context: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:

@@ -17,8 +17,8 @@ graph TB
     end
 
     subgraph "Conversational AI Agents"
-        JACK[Jack Agent<br/>Job Seeker Assistant]
-        JILL[Jill Agent<br/>Recruiter Assistant]
+        JARVIS[Jarvis Agent<br/>Job Seeker Assistant]
+        FRIDAY[Friday Agent<br/>Recruiter Assistant]
         BASE[Base Agent<br/>LangChain Tools]
         MEM[Agent Memory<br/>LangChain History]
     end
@@ -53,22 +53,22 @@ graph TB
     MW --> JR
     MW --> CR
 
-    CR --> JACK
-    CR --> JILL
-    JACK --> BASE
-    JILL --> BASE
+    CR --> JARVIS
+    CR --> FRIDAY
+    JARVIS --> BASE
+    FRIDAY --> BASE
     BASE --> MEM
-    JACK --> MEM
-    JILL --> MEM
+    JARVIS --> MEM
+    FRIDAY --> MEM
 
     CVR --> CVP
     CVR --> ATS
     CVR --> JM
     CVR --> RE
 
-    JACK --> JM
-    JACK --> RE
-    JILL --> JM
+    JARVIS --> JM
+    JARVIS --> RE
+    FRIDAY --> JM
 
     JR --> MODELS
     
@@ -152,7 +152,7 @@ sequenceDiagram
 
 The system includes two AI-powered conversational agents built with LangChain's agent architecture:
 
-#### Jack Agent - Job Seeker Assistant
+#### Jarvis Agent - Job Seeker Assistant
 - **Purpose**: Help job seekers with career development
 - **Capabilities**:
   - Job search and recommendations
@@ -162,7 +162,7 @@ The system includes two AI-powered conversational agents built with LangChain's 
   - CV/Resume optimization
 - **Tools**: `search_jobs`, `get_career_advice`, `get_interview_tips`, `get_salary_info`, `review_cv`, `get_user_profile`
 
-#### Jill Agent - Recruiter Assistant
+#### Friday Agent - Recruiter Assistant
 - **Purpose**: Help recruiters find and evaluate talent
 - **Capabilities**:
   - Candidate sourcing and search
@@ -214,8 +214,8 @@ The system includes two AI-powered conversational agents built with LangChain's 
 graph TB
     subgraph "Agent Layer"
         BA[BaseAgent]
-        JA[JackAgent]
-        JI[JillAgent]
+        JA[JarvisAgent]
+        FR[FridayAgent]
     end
 
     subgraph "LangChain Components"
@@ -238,7 +238,7 @@ graph TB
     end
 
     JA --> BA
-    JI --> BA
+    FR --> BA
     BA --> AE
     BA --> TCA
     AE --> RMH
@@ -249,11 +249,11 @@ graph TB
     AM --> AIM
     AM --> SM
     JA --> TOOLS
-    JI --> TOOLS
+    FR --> TOOLS
 
     style BA fill:#f0e1ff
     style JA fill:#e1f5ff
-    style JI fill:#ffe1f5
+    style FR fill:#ffe1f5
     style AM fill:#e1ffe1
 ```
 
@@ -263,7 +263,7 @@ graph TB
 sequenceDiagram
     participant User
     participant API
-    participant Agent as Jack/Jill Agent
+    participant Agent as Jarvis/Friday Agent
     participant Memory as AgentMemory
     participant LLM as LangChain LLM
     participant Tools as Agent Tools

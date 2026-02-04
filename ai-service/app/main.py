@@ -59,8 +59,8 @@ async def health_check():
             "ATS Scoring",
             "Job Matching",
             "Career Recommendations",
-            "Jack - AI Career Assistant",
-            "Jill - AI Recruiter Assistant",
+            "Jarvis - AI Career Assistant",
+            "Friday - AI Recruiter Assistant",
             "Conversational Job Search",
             "Career Coaching",
             "Job Aggregation & Proactive Matching",
@@ -74,5 +74,5 @@ async def health_check():
 # Include Routers
 app.include_router(cv.router, prefix="/api/cv", tags=["CV Analysis"])
 app.include_router(jobs.router, prefix="/api/jobs", tags=["Job Management"])
-app.include_router(chat.router, prefix="/api/chat", tags=["AI Chat (Jack & Jill)"])
+app.include_router(chat.router, prefix="/api/chat", tags=["AI Chat (Jarvis & Friday)"])
 app.include_router(features.router, prefix="/api/features", tags=["Advanced Features (Phase 4 & 5)"])

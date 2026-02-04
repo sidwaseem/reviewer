@@ -13,7 +13,7 @@ export default function ChatPage() {
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | undefined>();
-  const [activeAgentType, setActiveAgentType] = useState<AgentType>('JACK');
+  const [activeAgentType, setActiveAgentType] = useState<AgentType>('JARVIS');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -159,31 +159,31 @@ export default function ChatPage() {
                 AI Career Assistants
               </h1>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                Chat with Jack for job search or Jill for recruiting
+                Chat with JARVIS for job search or Friday for recruiting
               </p>
             </div>
 
             {/* Agent Toggle */}
             <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
               <button
-                onClick={() => handleNewChat('JACK')}
+                onClick={() => handleNewChat('JARVIS')}
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                  activeAgentType === 'JACK' && !activeConversationId
+                  activeAgentType === 'JARVIS' && !activeConversationId
                     ? 'bg-blue-600 text-white'
                     : 'text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                 }`}
               >
-                Jack (Job Seeker)
+                JARVIS (Job Seeker)
               </button>
               <button
-                onClick={() => handleNewChat('JILL')}
+                onClick={() => handleNewChat('FRIDAY')}
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                  activeAgentType === 'JILL' && !activeConversationId
+                  activeAgentType === 'FRIDAY' && !activeConversationId
                     ? 'bg-purple-600 text-white'
                     : 'text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                 }`}
               >
-                Jill (Recruiter)
+                Friday (Recruiter)
               </button>
             </div>
           </div>

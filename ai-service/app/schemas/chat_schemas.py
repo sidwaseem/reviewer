@@ -10,8 +10,8 @@ from pydantic import BaseModel, Field
 
 class AgentType(str, Enum):
     """AI Agent types"""
-    JACK = "JACK"
-    JILL = "JILL"
+    JARVIS = "JARVIS"
+    FRIDAY = "FRIDAY"
 
 
 class MessageRole(str, Enum):
@@ -32,7 +32,7 @@ class ConversationStatus(str, Enum):
 
 class StartConversationRequest(BaseModel):
     """Request to start a new conversation"""
-    agent_type: AgentType = Field(default=AgentType.JACK, description="Type of AI agent")
+    agent_type: AgentType = Field(default=AgentType.JARVIS, description="Type of AI agent")
     initial_message: Optional[str] = Field(default=None, description="Optional first message")
     title: Optional[str] = Field(default=None, description="Optional conversation title")
     context: Optional[Dict[str, Any]] = Field(default=None, description="Initial context")

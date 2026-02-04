@@ -47,9 +47,9 @@ class Intent(str, Enum):
     SALARY_INFO = "salary_info"
     CV_HELP = "cv_help"
     APPLICATION_STATUS = "application_status"
-    CANDIDATE_SEARCH = "candidate_search"  # For Jill
-    OUTREACH = "outreach"  # For Jill
-    SCREENING = "screening"  # For Jill
+    CANDIDATE_SEARCH = "candidate_search"  # For Friday
+    OUTREACH = "outreach"  # For Friday
+    SCREENING = "screening"  # For Friday
     COMPANY_RESEARCH = "company_research"
     NEGOTIATION_PRACTICE = "negotiation_practice"
     GENERAL = "general"

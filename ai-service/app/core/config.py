@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     LOCAL_LLM_ENDPOINT: Optional[str] = None
     LOCAL_LLM_MODEL: Optional[str] = None
 
+    # CV Parsing Mode: "ultra_fast" (1 LLM call), "fast" (2-3 calls), "full" (4 calls)
+    # Use "ultra_fast" or "fast" for local LLMs to avoid timeouts
+    CV_PARSE_MODE: str = "fast"
+
     @property
     def effective_api_base(self) -> Optional[str]:
         """Get the effective API base URL (prefer LOCAL_LLM_ENDPOINT if enabled)"""

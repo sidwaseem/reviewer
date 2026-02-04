@@ -298,7 +298,7 @@ export default function SalaryNegotiationPage() {
                   <h3 className="font-semibold text-gray-900 dark:text-white">
                     Practice Negotiation
                   </h3>
-                  <p className="text-sm text-gray-500">Chat with Jack</p>
+                  <p className="text-sm text-gray-500">Chat with JARVIS</p>
                 </div>
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
@@ -326,7 +326,7 @@ export default function SalaryNegotiationPage() {
                 </div>
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                Have multiple offers? Let Jack help you compare total compensation and make the best decision.
+                Have multiple offers? Let JARVIS help you compare total compensation and make the best decision.
               </p>
               <span className="inline-flex items-center text-sm font-medium text-blue-600 group-hover:translate-x-1 transition-transform">
                 Compare Offers

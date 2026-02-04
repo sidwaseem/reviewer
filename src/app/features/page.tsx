@@ -23,8 +23,8 @@ export default function FeaturesPage() {
 
   const jobSeekerFeatures = [
     {
-      id: 'chat-jack',
-      name: 'Chat with Jack',
+      id: 'chat-JARVIS',
+      name: 'Chat with JARVIS',
       description: 'Your AI career assistant for job search, advice, and guidance',
       icon: MessageCircle,
       color: 'blue',
@@ -80,7 +80,7 @@ export default function FeaturesPage() {
   const recruiterFeatures = [
     {
       id: 'chat-jill',
-      name: 'Chat with Jill',
+      name: 'Chat with Friday',
       description: 'Your AI recruiting assistant for sourcing and hiring',
       icon: MessageCircle,
       color: 'purple',
@@ -205,7 +205,7 @@ export default function FeaturesPage() {
               <span className="text-sm font-medium">AI-Powered Career Tools</span>
             </div>
             <h1 className="text-4xl md:text-5xl font-bold mb-6">
-              Meet Jack & Jill
+              Meet JARVIS & Friday
             </h1>
             <p className="text-xl text-blue-100 mb-8">
               Your AI assistants for job search, interviews, salary negotiation, and recruiting.
@@ -236,19 +236,19 @@ export default function FeaturesPage() {
       {/* AI Assistants Section */}
       <div className="container mx-auto px-4 py-12">
         <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto -mt-16">
-          {/* Jack Card */}
+          {/* JARVIS Card */}
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 border-t-4 border-blue-600">
             <div className="flex items-center gap-4 mb-4">
               <div className="w-16 h-16 rounded-full bg-blue-600 flex items-center justify-center">
                 <Bot className="h-8 w-8 text-white" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-gray-900 dark:text-white">Jack</h3>
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white">JARVIS</h3>
                 <p className="text-sm text-gray-500 dark:text-gray-400">Career Assistant</p>
               </div>
             </div>
             <p className="text-gray-600 dark:text-gray-300 mb-4">
-              Your personal career coach. Jack helps job seekers with everything from finding jobs
+              Your personal career coach. JARVIS helps job seekers with everything from finding jobs
               to acing interviews and negotiating salaries.
             </p>
             <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400 mb-6">
@@ -273,23 +273,23 @@ export default function FeaturesPage() {
               href="/chat"
               className="block w-full text-center px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
             >
-              Chat with Jack
+              Chat with JARVIS
             </Link>
           </div>
 
-          {/* Jill Card */}
+          {/* Friday Card */}
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 border-t-4 border-purple-600">
             <div className="flex items-center gap-4 mb-4">
               <div className="w-16 h-16 rounded-full bg-purple-600 flex items-center justify-center">
                 <Bot className="h-8 w-8 text-white" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-gray-900 dark:text-white">Jill</h3>
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white">Friday</h3>
                 <p className="text-sm text-gray-500 dark:text-gray-400">Recruiter Assistant</p>
               </div>
             </div>
             <p className="text-gray-600 dark:text-gray-300 mb-4">
-              Your recruiting partner. Jill helps employers find, engage, and hire top talent
+              Your recruiting partner. Friday helps employers find, engage, and hire top talent
               with AI-powered sourcing and outreach.
             </p>
             <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400 mb-6">
@@ -314,7 +314,7 @@ export default function FeaturesPage() {
               href="/chat"
               className="block w-full text-center px-4 py-2 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 transition-colors"
             >
-              Chat with Jill
+              Chat with Friday
             </Link>
           </div>
         </div>
@@ -365,7 +365,7 @@ export default function FeaturesPage() {
             Ready to supercharge your career?
           </h2>
           <p className="text-gray-600 dark:text-gray-400 mb-8">
-            Join thousands of job seekers and recruiters who are already using Jack & Jill
+            Join thousands of job seekers and recruiters who are already using JARVIS & Friday
             to achieve their goals faster.
           </p>
           <div className="flex flex-wrap justify-center gap-4">

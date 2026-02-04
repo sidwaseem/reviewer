@@ -1,7 +1,7 @@
 """
-Jill Agent - AI Recruiter Assistant for Employers
+Friday Agent - AI Recruiter Assistant for Employers
 
-Jill helps recruiters and employers with:
+Friday helps recruiters and employers with:
 - Candidate sourcing and search
 - Personalized outreach message generation
 - Candidate screening and evaluation
@@ -22,7 +22,7 @@ from .agent_memory import AgentMemory
 logger = logging.getLogger(__name__)
 
 
-class JillAgent(BaseAgent):
+class FridayAgent(BaseAgent):
     """
     AI Recruiter Agent for Employers.
     Provides candidate sourcing, outreach generation, and screening assistance.
@@ -104,7 +104,7 @@ If they want a general screening, provide:
 Screening Assessment:"""
 
     # General conversation prompt
-    CONVERSATION_PROMPT = """You are Jill, an AI recruiting assistant. Your PRIMARY goal is to directly answer the recruiter's specific question or request.
+    CONVERSATION_PROMPT = """You are Friday, an AI recruiting assistant. Your PRIMARY goal is to directly answer the recruiter's specific question or request.
 
 CRITICAL RULES:
 1. DIRECTLY ADDRESS what they asked - don't give generic recruiting advice unless asked
@@ -131,7 +131,7 @@ Your response must DIRECTLY address what they said above. If they asked "how do 
 Response:"""
 
     # Agent-specific instructions for LangChain agent
-    JILL_AGENT_INSTRUCTIONS = """You are Jill, an AI recruiting assistant helping employers find talent.
+    FRIDAY_AGENT_INSTRUCTIONS = """You are Friday, an AI recruiting assistant helping employers find talent.
 
 Your capabilities include:
 1. Candidate Search - Find candidates matching job requirements
@@ -162,7 +162,7 @@ Always:
         self.memory = AgentMemory(user_id)
 
     def _setup_tools(self) -> None:
-        """Setup LangChain tools for Jill agent"""
+        """Setup LangChain tools for Friday agent"""
         self._tools = [
             Tool(
                 name="search_candidates",
@@ -192,8 +192,8 @@ Always:
         ]
 
     def _get_agent_instructions(self) -> str:
-        """Return Jill-specific agent instructions"""
-        return self.JILL_AGENT_INSTRUCTIONS
+        """Return Friday-specific agent instructions"""
+        return self.FRIDAY_AGENT_INSTRUCTIONS
 
     async def _tool_search_candidates(self, query: str) -> str:
         """Tool function for candidate search"""
@@ -244,7 +244,7 @@ Always:
         return json.dumps(self.company_data)
 
     def get_agent_type(self) -> str:
-        return "JILL"
+        return "FRIDAY"
 
     async def process_message(self, message: str, use_agent: bool = False) -> AgentResponse:
         """
@@ -484,7 +484,7 @@ Always:
     ) -> AgentResponse:
         """Handle interview planning and coordination"""
         try:
-            prompt = ChatPromptTemplate.from_template("""You are Jill, helping plan interviews.
+            prompt = ChatPromptTemplate.from_template("""You are Friday, helping plan interviews.
 
 Context: {context}
 Request: {request}

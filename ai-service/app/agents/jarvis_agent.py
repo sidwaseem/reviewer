@@ -1,7 +1,7 @@
 """
-Jack Agent - AI Career Assistant for Job Seekers
+Jarvis Agent - AI Career Assistant for Job Seekers
 
-Jack helps job seekers with:
+Jarvis helps job seekers with:
 - Conversational job search and recommendations
 - Career advice and guidance
 - Interview preparation and mock interviews
@@ -26,14 +26,14 @@ from app.services.application_assistant_service import application_assistant_ser
 logger = logging.getLogger(__name__)
 
 
-class JackAgent(BaseAgent):
+class JarvisAgent(BaseAgent):
     """
     AI Career Agent for Job Seekers.
     Provides conversational job search, career coaching, and interview preparation.
     """
 
     # Conversation response prompt
-    CONVERSATION_PROMPT = """You are Jack, an AI career assistant. Your PRIMARY goal is to directly answer the user's specific question or request.
+    CONVERSATION_PROMPT = """You are Jarvis, an AI career assistant. Your PRIMARY goal is to directly answer the user's specific question or request.
 
 CRITICAL RULES:
 1. DIRECTLY ADDRESS what the user asked - don't give generic career advice unless they asked for it
@@ -141,7 +141,7 @@ If you don't have specific salary data, be honest and suggest where they can fin
 Response:"""
 
     # Agent-specific instructions for LangChain agent
-    JACK_AGENT_INSTRUCTIONS = """You are Jack, an AI career assistant helping job seekers.
+    JARVIS_AGENT_INSTRUCTIONS = """You are Jarvis, an AI career assistant helping job seekers.
 
 Your capabilities include:
 1. Job Search - Find and recommend jobs matching user preferences
@@ -197,7 +197,7 @@ Always:
             self.application_assistant_service = None
 
     def _setup_tools(self) -> None:
-        """Setup LangChain tools for Jack agent"""
+        """Setup LangChain tools for Jarvis agent"""
         self._tools = [
             Tool(
                 name="search_jobs",
@@ -232,8 +232,8 @@ Always:
         ]
 
     def _get_agent_instructions(self) -> str:
-        """Return Jack-specific agent instructions"""
-        return self.JACK_AGENT_INSTRUCTIONS
+        """Return Jarvis-specific agent instructions"""
+        return self.JARVIS_AGENT_INSTRUCTIONS
 
     async def _tool_search_jobs(self, query: str) -> str:
         """Tool function for job search"""
@@ -299,7 +299,7 @@ Always:
         return json.dumps(profile)
 
     def get_agent_type(self) -> str:
-        return "JACK"
+        return "JARVIS"
 
     async def process_message(self, message: str, use_agent: bool = False) -> AgentResponse:
         """
@@ -516,10 +516,10 @@ Always:
             self.user_data["preferences"] = prefs
 
             self._is_initialized = True
-            logger.info(f"JackAgent initialized for user {self.user_id} - CV loaded: {bool(self.cv_data)}")
+            logger.info(f"JarvisAgent initialized for user {self.user_id} - CV loaded: {bool(self.cv_data)}")
 
         except Exception as e:
-            logger.error(f"Error initializing JackAgent: {e}")
+            logger.error(f"Error initializing JarvisAgent: {e}")
             import traceback
             traceback.print_exc()
 
@@ -584,7 +584,7 @@ Always:
         criteria: Dict[str, Any]
     ) -> str:
         """Generate response when no jobs are found"""
-        prompt = ChatPromptTemplate.from_template("""You are Jack, a career assistant.
+        prompt = ChatPromptTemplate.from_template("""You are Jarvis, a career assistant.
 The user is looking for jobs but we couldn't find exact matches.
 
 Their search criteria: {criteria}

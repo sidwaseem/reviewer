@@ -1,5 +1,5 @@
 """
-Chat API Routes - Endpoints for AI chat conversations with Jack and Jill agents.
+Chat API Routes - Endpoints for AI chat conversations with Jarvis and Friday agents.
 """
 
 from datetime import datetime
@@ -26,7 +26,7 @@ from app.schemas.chat_schemas import (
     CandidateSuggestion,
 )
 from app.services.conversation_service import conversation_service
-from app.agents import JackAgent, JillAgent, AgentResponse
+from app.agents import JarvisAgent, FridayAgent, AgentResponse
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ async def start_conversation(
     """
     Start a new conversation with an AI agent.
 
-    - **agent_type**: JACK (job seeker assistant) or JILL (recruiter assistant)
+    - **agent_type**: JARVIS (job seeker assistant) or FRIDAY (recruiter assistant)
     - **initial_message**: Optional first message to send
     - **title**: Optional conversation title
     """
@@ -100,11 +100,11 @@ async def start_conversation(
         else:
             # Get default greeting and suggestions
             agent = _get_agent(request.agent_type.value, user_id)
-            if request.agent_type.value == "JACK":
-                initial_response = "Hi! I'm Jack, your AI career assistant. I can help you find jobs, prepare for interviews, improve your CV, and give career advice. What would you like to work on today?"
+            if request.agent_type.value == "JARVIS":
+                initial_response = "Hi! I'm Jarvis, your AI career assistant. I can help you find jobs, prepare for interviews, improve your CV, and give career advice. What would you like to work on today?"
                 suggestions = ["Help me find a job", "Interview preparation", "Review my CV", "Career advice"]
             else:
-                initial_response = "Hi! I'm Jill, your AI recruiting assistant. I can help you find candidates, draft outreach messages, screen applicants, and plan interviews. What would you like to work on?"
+                initial_response = "Hi! I'm Friday, your AI recruiting assistant. I can help you find candidates, draft outreach messages, screen applicants, and plan interviews. What would you like to work on?"
                 suggestions = ["Find candidates", "Draft outreach", "Screen applicants", "Interview planning"]
 
             # Save greeting
@@ -375,7 +375,7 @@ async def delete_conversation(
 @router.delete("/all/conversations")
 async def delete_all_conversations(
     user_id: str = Query(..., description="User ID"),
-    agent_type: Optional[str] = Query(default=None, description="Filter by agent type (JACK or JILL)"),
+    agent_type: Optional[str] = Query(default=None, description="Filter by agent type (JARVIS or FRIDAY)"),
     confirm: bool = Query(..., description="Must be True to confirm deletion")
 ):
     """
@@ -518,9 +518,9 @@ async def update_preferences(
 
 def _get_agent(agent_type: str, user_id: str):
     """Get the appropriate agent based on type."""
-    if agent_type == "JACK":
-        return JackAgent(user_id=user_id)
-    elif agent_type == "JILL":
-        return JillAgent(user_id=user_id)
+    if agent_type == "JARVIS":
+        return JarvisAgent(user_id=user_id)
+    elif agent_type == "FRIDAY":
+        return FridayAgent(user_id=user_id)
     else:
         raise ValueError(f"Unknown agent type: {agent_type}")

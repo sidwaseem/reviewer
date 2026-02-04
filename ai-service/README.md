@@ -8,14 +8,14 @@ A comprehensive microservice for intelligent CV analysis, ATS scoring, job match
 
 Two AI-powered assistants built with LangChain Agent architecture:
 
-#### Jack - Job Seeker Assistant
+#### Jarvis - Job Seeker Assistant
 - **Job Search**: Find and recommend jobs based on your profile
 - **Career Advice**: Personalized guidance for career development
 - **Interview Prep**: Practice questions and preparation tips
 - **Salary Info**: Benchmarking and negotiation strategies
 - **CV Review**: Feedback and optimization suggestions
 
-#### Jill - Recruiter Assistant
+#### Friday - Recruiter Assistant
 - **Candidate Search**: Find candidates matching job requirements
 - **Outreach Generation**: Personalized recruitment messages
 - **Candidate Screening**: Evaluate candidates against requirements
@@ -129,7 +129,7 @@ Once running, visit:
 
 #### Conversational AI (Chat)
 
-- `POST /api/chat/message` - Send message to AI agent (Jack or Jill)
+- `POST /api/chat/message` - Send message to AI agent (Jarvis or Friday)
 - `GET /api/chat/history/{user_id}` - Get conversation history
 - `DELETE /api/chat/history/{user_id}` - Clear conversation history
 
@@ -153,14 +153,14 @@ Once running, visit:
 
 ### Chat with AI Agents
 
-#### Talk to Jack (Job Seeker Assistant)
+#### Talk to Jarvis (Job Seeker Assistant)
 
 ```bash
 curl -X POST "http://localhost:8000/api/chat/message" \
   -H "Content-Type: application/json" \
   -d '{
     "user_id": "user123",
-    "agent_type": "JACK",
+    "agent_type": "JARVIS",
     "message": "Help me find Python developer jobs in London",
     "use_agent": true
   }'
@@ -185,14 +185,14 @@ Response:
 }
 ```
 
-#### Talk to Jill (Recruiter Assistant)
+#### Talk to Friday (Recruiter Assistant)
 
 ```bash
 curl -X POST "http://localhost:8000/api/chat/message" \
   -H "Content-Type: application/json" \
   -d '{
     "user_id": "recruiter456",
-    "agent_type": "JILL",
+    "agent_type": "FRIDAY",
     "message": "Find me senior React developers with 5+ years experience"
   }'
 ```
@@ -204,12 +204,12 @@ The agents automatically maintain conversation context:
 ```bash
 # First message
 curl -X POST "http://localhost:8000/api/chat/message" \
-  -d '{"user_id": "user123", "agent_type": "JACK", "message": "I want to be a data scientist"}'
+  -d '{"user_id": "user123", "agent_type": "JARVIS", "message": "I want to be a data scientist"}'
 
 # Follow-up (context remembered)
 curl -X POST "http://localhost:8000/api/chat/message" \
-  -d '{"user_id": "user123", "agent_type": "JACK", "message": "What skills do I need?"}'
-# Jack remembers you want to be a data scientist
+  -d '{"user_id": "user123", "agent_type": "JARVIS", "message": "What skills do I need?"}'
+# Jarvis remembers you want to be a data scientist
 ```
 
 ### 1. Upload a CV
@@ -356,8 +356,8 @@ ai-service/
 │   │   ├── __init__.py
 │   │   ├── base_agent.py      # Base agent with LangChain integration
 │   │   ├── agent_memory.py    # Memory system with LangChain support
-│   │   ├── jack_agent.py      # Job seeker assistant
-│   │   └── jill_agent.py      # Recruiter assistant
+│   │   ├── jarvis_agent.py    # Job seeker assistant
+│   │   └── friday_agent.py    # Recruiter assistant
 │   ├── api/
 │   │   └── routes/
 │   │       ├── cv.py          # CV endpoints
@@ -398,13 +398,13 @@ ai-service/
 
 - [ ] Batch CV processing
 - [ ] Resume builder/editor
-- [x] Interview preparation recommendations (via Jack Agent)
-- [x] Salary insights and negotiation tips (via Jack Agent)
+- [x] Interview preparation recommendations (via Jarvis Agent)
+- [x] Salary insights and negotiation tips (via Jarvis Agent)
 - [ ] Cover letter generation
 - [ ] LinkedIn profile optimization
 - [ ] Real-time job alerts
 - [ ] Multi-language support
-- [x] Conversational AI agents with memory (Jack & Jill)
+- [x] Conversational AI agents with memory (Jarvis & Friday)
 - [x] LangChain agent architecture with tools
 - [ ] Voice-based interactions
 - [ ] Webhook integrations for job boards

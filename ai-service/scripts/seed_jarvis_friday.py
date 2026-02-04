@@ -1,5 +1,5 @@
 """
-Jack & Jill Feature Seeding Script
+Jarvis & Friday Feature Seeding Script
 Populates the database with test data for new features:
 - Job Sources & External Jobs (Phase 4)
 - User Preferences & Conversations (Phase 1)
@@ -21,7 +21,7 @@ from app.db.models import (
 )
 
 async def seed_new_features():
-    print("🌱 Starting Jack & Jill Feature Seeding...")
+    print("🌱 Starting Jarvis & Friday Feature Seeding...")
     
     async with get_db_session() as session:
         # 1. Get some existing users (Job Seekers)
@@ -93,11 +93,11 @@ async def seed_new_features():
             )
             session.add(prefs)
             
-            # Conversation with Jack
+            # Conversation with Jarvis
             conv = Conversation(
                 id=str(uuid.uuid4())[:25],
                 userId=user.id,
-                agentType="JACK",
+                agentType="JARVIS",
                 title="Job Search Assistance",
                 status="ACTIVE"
             )
@@ -106,7 +106,7 @@ async def seed_new_features():
             
             # Messages
             msgs = [
-                Message(id=str(uuid.uuid4())[:25], conversationId=conv.id, role="USER", content="Hi Jack, I'm looking for a new role in React development."),
+                Message(id=str(uuid.uuid4())[:25], conversationId=conv.id, role="USER", content="Hi Jarvis, I'm looking for a new role in React development."),
                 Message(id=str(uuid.uuid4())[:25], conversationId=conv.id, role="ASSISTANT", content="Hello! I'd be happy to help. Based on your profile, I've found a few React roles that might interest you.")
             ]
             for m in msgs: session.add(m)
@@ -127,7 +127,7 @@ async def seed_new_features():
             session.add(interview)
 
         await session.commit()
-        print("✅ Jack & Jill Feature Seeding Completed Successfully!")
+        print("✅ Jarvis & Friday Feature Seeding Completed Successfully!")
 
 if __name__ == "__main__":
     asyncio.run(seed_new_features())

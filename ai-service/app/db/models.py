@@ -522,14 +522,14 @@ class Analysis(Base):
 class Conversation(Base):
     """
     Conversation model - maps to Prisma 'conversations' table.
-    Chat sessions between users and AI agents (Jack/Jill).
+    Chat sessions between users and AI agents (Jarvis/Friday).
     """
     __tablename__ = "conversations"
 
     id = Column(String(30), primary_key=True)  # CUID format
     userId = Column(String(30), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
 
-    agentType = Column(String(20), default="JACK", nullable=False)  # JACK, JILL
+    agentType = Column(String(20), default="JARVIS", nullable=False)  # JARVIS, FRIDAY
     title = Column(String(255), nullable=True)
     status = Column(String(20), default="ACTIVE", nullable=False)  # ACTIVE, COMPLETED, ARCHIVED
     context = Column(Text, nullable=True)  # JSON context data

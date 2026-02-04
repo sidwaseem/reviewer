@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          agent_type: body.agentType || 'JACK',
+          agent_type: body.agentType || 'JARVIS',
           initial_message: body.initialMessage,
           title: body.title,
           context: body.context,

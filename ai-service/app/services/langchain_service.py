@@ -109,8 +109,8 @@ Interview Tips:
 - Research their recent product launches
 - Understand their company values
 - Prepare questions about team culture"""
-        elif "you are jill" in input_str or "recruiter" in input_str or "employer" in input_str:
-            # Jill agent response - recruiter assistant
+        elif "you are friday" in input_str or "recruiter" in input_str or "employer" in input_str:
+            # Friday agent response - recruiter assistant
             if "candidate" in input_str or "find" in input_str or "search" in input_str:
                 content = """I'd be happy to help you find candidates! To search effectively, I'll need:
 
@@ -147,7 +147,7 @@ I'll provide an assessment including:
 - Potential gaps
 - Overall recommendation"""
             else:
-                content = """Hello! I'm Jill, your AI recruiting assistant. I can help you with:
+                content = """Hello! I'm Friday, your AI recruiting assistant. I can help you with:
 
 - **Finding Candidates**: Search for talent matching your requirements
 - **Outreach Messages**: Create personalized recruitment messages
@@ -156,9 +156,9 @@ I'll provide an assessment including:
 
 What would you like help with today?"""
         else:
-            # General helpful response - check if it's Jack or generic
-            if "you are jack" in input_str or "job seeker" in input_str or "career" in input_str:
-                content = """Hello! I'm Jack, your AI career assistant. I'm currently running in demo mode with limited capabilities.
+            # General helpful response - check if it's Jarvis or generic
+            if "you are jarvis" in input_str or "job seeker" in input_str or "career" in input_str:
+                content = """Hello! I'm Jarvis, your AI career assistant. I'm currently running in demo mode with limited capabilities.
 
 I can help you with:
 - Job search guidance

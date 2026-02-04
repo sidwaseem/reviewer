@@ -530,7 +530,7 @@ Talked about team culture"
                     Need more help?
                   </h3>
                   <p className="text-sm text-gray-600 dark:text-gray-400">
-                    Chat with Jack for personalized application guidance
+                    Chat with JARVIS for personalized application guidance
                   </p>
                 </div>
               </div>

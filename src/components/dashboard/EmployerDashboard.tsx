@@ -94,7 +94,7 @@ export default async function EmployerDashboard({ userId }: { userId: string }) 
                 </div>
             </div>
 
-            {/* AI Assistant - Jill Card */}
+            {/* AI Assistant - Friday Card */}
             <div className="mb-8 overflow-hidden rounded-lg bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900/20 dark:to-purple-800/20 shadow border border-purple-200 dark:border-purple-800">
                 <div className="px-4 py-5 sm:p-6">
                     <div className="flex items-center justify-between">
@@ -104,7 +104,7 @@ export default async function EmployerDashboard({ userId }: { userId: string }) 
                             </div>
                             <div>
                                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                                    Meet Jill - Your AI Recruiting Assistant
+                                    Meet Friday - Your AI Recruiting Assistant
                                 </h3>
                                 <p className="text-sm text-gray-600 dark:text-gray-300">
                                     Find candidates, draft outreach, and streamline your hiring process
@@ -116,11 +116,11 @@ export default async function EmployerDashboard({ userId }: { userId: string }) 
                             className="inline-flex items-center rounded-md bg-purple-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500"
                         >
                             <MessageCircle className="mr-2 h-4 w-4" />
-                            Chat with Jill
+                            Chat with Friday
                         </Link>
                     </div>
 
-                    {/* Quick Actions with Jill */}
+                    {/* Quick Actions with Friday */}
                     <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
                         <Link
                             href="/chat?action=find-candidates"

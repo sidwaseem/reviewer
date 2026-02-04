@@ -3,7 +3,7 @@
  */
 
 // Agent types
-export type AgentType = 'JACK' | 'JILL';
+export type AgentType = 'JARVIS' | 'FRIDAY';
 export type MessageRole = 'USER' | 'ASSISTANT' | 'SYSTEM';
 export type ConversationStatus = 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
 
@@ -48,7 +48,7 @@ export interface JobSuggestion {
   matchReasons?: string[];
 }
 
-// Candidate suggestion in chat (for Jill)
+// Candidate suggestion in chat (for Friday)
 export interface CandidateSuggestion {
   id: string;
   name?: string;

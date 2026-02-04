@@ -22,26 +22,26 @@ const iconSizes = {
 };
 
 export function AgentAvatar({ agentType, size = 'md', showName = false }: AgentAvatarProps) {
-  const isJack = agentType === 'JACK';
+  const isJARVIS = agentType === 'JARVIS';
 
   return (
     <div className="flex items-center gap-2">
       <div
         className={`${sizeClasses[size]} rounded-full flex items-center justify-center ${
-          isJack
+          isJARVIS
             ? 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300'
             : 'bg-purple-100 text-purple-600 dark:bg-purple-900 dark:text-purple-300'
         }`}
       >
-        {isJack ? (
+        {isJARVIS ? (
           <User size={iconSizes[size]} />
         ) : (
           <Briefcase size={iconSizes[size]} />
         )}
       </div>
       {showName && (
-        <span className={`font-medium ${isJack ? 'text-blue-600' : 'text-purple-600'}`}>
-          {isJack ? 'Jack' : 'Jill'}
+        <span className={`font-medium ${isJARVIS ? 'text-blue-600' : 'text-purple-600'}`}>
+          {isJARVIS ? 'JARVIS' : 'Friday'}
         </span>
       )}
     </div>

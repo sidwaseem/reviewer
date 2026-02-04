@@ -66,18 +66,18 @@ export function ChatSidebar({
         {/* New Chat Buttons */}
         <div className="flex gap-2">
           <button
-            onClick={() => onNewChat('JACK')}
+            onClick={() => onNewChat('JARVIS')}
             className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm transition-colors"
           >
             <Plus size={16} />
-            Chat with Jack
+            Chat with JARVIS
           </button>
           <button
-            onClick={() => onNewChat('JILL')}
+            onClick={() => onNewChat('FRIDAY')}
             className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm transition-colors"
           >
             <Plus size={16} />
-            Chat with Jill
+            Chat with Friday
           </button>
         </div>
       </div>
@@ -95,26 +95,26 @@ export function ChatSidebar({
           All
         </button>
         <button
-          onClick={() => setFilterAgent('JACK')}
+          onClick={() => setFilterAgent('JARVIS')}
           className={`flex-1 py-1.5 text-xs rounded-md transition-colors ${
-            filterAgent === 'JACK'
+            filterAgent === 'JARVIS'
               ? 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300'
               : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
           }`}
         >
           <User size={12} className="inline mr-1" />
-          Jack
+          JARVIS
         </button>
         <button
-          onClick={() => setFilterAgent('JILL')}
+          onClick={() => setFilterAgent('FRIDAY')}
           className={`flex-1 py-1.5 text-xs rounded-md transition-colors ${
-            filterAgent === 'JILL'
+            filterAgent === 'FRIDAY'
               ? 'bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300'
               : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
           }`}
         >
           <Briefcase size={12} className="inline mr-1" />
-          Jill
+          Friday
         </button>
       </div>
 
@@ -147,7 +147,7 @@ export function ChatSidebar({
                     <AgentAvatar agentType={conversation.agentType} size="sm" />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
-                        {conversation.title || `Chat with ${conversation.agentType === 'JACK' ? 'Jack' : 'Jill'}`}
+                        {conversation.title || `Chat with ${conversation.agentType === 'JARVIS' ? 'JARVIS' : 'Friday'}`}
                       </p>
                       <p className="text-xs text-gray-500 dark:text-gray-400">
                         {conversation.messageCount} messages
@@ -210,8 +210,8 @@ export function ChatSidebar({
 
       {/* Footer */}
       <div className="p-3 border-t border-gray-200 dark:border-gray-700 text-xs text-center text-gray-500">
-        <p>Jack helps job seekers</p>
-        <p>Jill helps recruiters</p>
+        <p>JARVIS helps job seekers</p>
+        <p>Friday helps recruiters</p>
       </div>
     </div>
   );

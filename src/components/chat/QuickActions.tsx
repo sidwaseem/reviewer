@@ -15,7 +15,7 @@ interface QuickActionsProps {
   disabled?: boolean;
 }
 
-const jackActions: QuickAction[] = [
+const JARVISActions: QuickAction[] = [
   {
     label: 'Find Jobs',
     prompt: 'Help me find jobs that match my skills and experience',
@@ -62,7 +62,7 @@ const jillActions: QuickAction[] = [
 ];
 
 export function QuickActions({ agentType, onSelect, disabled = false }: QuickActionsProps) {
-  const actions = agentType === 'JACK' ? jackActions : jillActions;
+  const actions = agentType === 'JARVIS' ? JARVISActions : jillActions;
 
   return (
     <div className="grid grid-cols-2 gap-3 p-4">
@@ -74,7 +74,7 @@ export function QuickActions({ agentType, onSelect, disabled = false }: QuickAct
           className="flex items-center gap-3 p-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl hover:border-blue-500 hover:shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-200"
         >
           <div className={`p-2 rounded-lg ${
-            agentType === 'JACK'
+            agentType === 'JARVIS'
               ? 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300'
               : 'bg-purple-100 text-purple-600 dark:bg-purple-900 dark:text-purple-300'
           }`}>

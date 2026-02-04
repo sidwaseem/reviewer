@@ -64,7 +64,7 @@ export default async function JobSeekerDashboard({ userId }: { userId: string })
                 </div>
             </div>
 
-            {/* AI Assistant - Jack Card */}
+            {/* AI Assistant - JARVIS Card */}
             <div className="overflow-hidden rounded-lg bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 shadow border border-blue-200 dark:border-blue-800">
                 <div className="px-4 py-5 sm:p-6">
                     <div className="flex items-center gap-3 mb-2">
@@ -72,7 +72,7 @@ export default async function JobSeekerDashboard({ userId }: { userId: string })
                             <MessageCircle className="h-5 w-5 text-white" />
                         </div>
                         <h3 className="text-base font-semibold leading-6 text-gray-900 dark:text-white">
-                            Chat with Jack
+                            Chat with JARVIS
                         </h3>
                     </div>
                     <div className="mt-2 max-w-xl text-sm text-gray-600 dark:text-gray-300">

@@ -2,7 +2,7 @@
 CREATE TABLE "conversations" (
     "id" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
-    "agentType" TEXT NOT NULL DEFAULT 'JACK',
+    "agentType" TEXT NOT NULL DEFAULT 'JARVIS',
     "title" TEXT,
     "status" TEXT NOT NULL DEFAULT 'ACTIVE',
     "context" TEXT,
