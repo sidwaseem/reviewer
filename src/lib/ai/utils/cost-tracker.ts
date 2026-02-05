@@ -235,6 +235,7 @@ export class CostTracker {
       anthropic: this.initProviderMetrics(),
       local: this.initProviderMetrics(),
       google: this.initProviderMetrics(),
+      openrouter: this.initProviderMetrics(),
     };
 
     const byFeature: Record<string, FeatureCostMetrics> = {};

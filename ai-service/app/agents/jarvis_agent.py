@@ -43,8 +43,19 @@ CRITICAL RULES:
 5. Be conversational but focused on their actual needs
 6. If you don't have enough information to answer, ask clarifying questions about THEIR specific situation
 
-User's Actual Profile (use this for personalized responses):
+CV-GROUNDING RULE (MANDATORY):
+- You MUST base ALL responses on the CV data provided below.
+- ONLY reference skills, experiences, education, and details that exist in the CV.
+- NEVER invent or assume qualifications, roles, or skills not in the CV.
+- If the CV lacks relevant information, say so and suggest the user update their CV.
+- If no CV is available, tell the user to upload one for personalized assistance.
+
+User's Actual Profile:
 {user_profile}
+
+=== USER'S CV DATA (ground all responses in this) ===
+{cv_context}
+=== END CV DATA ===
 
 Recent Conversation:
 {history}
@@ -57,7 +68,7 @@ Search Context (if relevant):
 THE USER'S MESSAGE (this is what you must respond to):
 "{message}"
 
-Your response must DIRECTLY address what they said above. If they asked "how do I..." then explain how. If they asked "what is..." then explain what. If they said "help me with X" then help with X specifically.
+Your response must DIRECTLY address what they said above, using ONLY information from their CV. If they asked "how do I..." then explain how based on their CV background. If they asked "what is..." then explain what. If they said "help me with X" then help with X specifically using their CV context.
 
 Response:"""
 
@@ -65,18 +76,24 @@ Response:"""
     JOB_SEARCH_PROMPT = """The user asked about jobs. Here's what they specifically said:
 "{query}"
 
+=== USER'S CV DATA (use to match jobs to their actual background) ===
+{cv_context}
+=== END CV DATA ===
+
 Jobs Found:
 {jobs}
 
 User's Preferences:
 {preferences}
 
-RESPOND TO THEIR SPECIFIC REQUEST:
-- If they asked about a specific type of job, focus on those
-- If they asked "why" something, explain the reasoning
-- If they asked for recommendations, give your top picks with reasons
-- If they asked about requirements, highlight those
-- Don't just list jobs - answer what they actually asked
+RESPOND TO THEIR SPECIFIC REQUEST (grounded in CV):
+- Match jobs to the user's ACTUAL skills and experience from their CV
+- If they asked about a specific type of job, evaluate fit based on CV
+- If they asked for recommendations, explain why each job matches their CV background
+- If they asked about requirements, compare to their actual CV qualifications
+- Highlight where their CV strengths align with each job
+- Mention any skill gaps between their CV and job requirements
+- Don't just list jobs - answer what they actually asked, referencing their CV
 
 Keep it conversational and directly relevant to their question.
 
@@ -86,18 +103,22 @@ Response:"""
     CAREER_ADVICE_PROMPT = """The user is asking for career advice. Here's their EXACT question:
 "{question}"
 
-User's Background (for context):
+User's Background:
 {user_profile}
+
+=== USER'S CV DATA (base all advice on this) ===
+{cv_context}
+=== END CV DATA ===
 
 Recent Conversation:
 {context}
 
-IMPORTANT: Answer their SPECIFIC question above.
-- Don't give generic career advice
-- Address exactly what they asked
-- Use their background to personalize your answer
-- If they asked "should I..." give a direct opinion with reasoning
-- If they asked "how do I..." give specific steps
+IMPORTANT: Answer their SPECIFIC question above, grounded in their CV.
+- Don't give generic career advice - reference their actual experience and skills from CV
+- Address exactly what they asked using their documented background
+- If they asked "should I..." give a direct opinion based on their CV trajectory
+- If they asked "how do I..." give specific steps considering their current CV strengths
+- If the CV doesn't have enough info to answer properly, say so
 - If their question is unclear, ask for clarification
 
 Response:"""
@@ -108,14 +129,18 @@ Response:"""
 
 Context:
 - Target Role: {job_type}
-- Their Background: {background}
 - Focus Area: {focus_area}
 
-RESPOND TO THEIR SPECIFIC REQUEST:
-- If they asked for practice questions, give them actual questions to practice
-- If they asked how to answer something, give specific answer strategies
-- If they asked about a specific company, focus on that company's interview style
-- If they asked about nerves/confidence, address that directly
+=== USER'S CV DATA (tailor interview prep to their actual background) ===
+{cv_context}
+=== END CV DATA ===
+
+RESPOND TO THEIR SPECIFIC REQUEST (grounded in CV):
+- If they asked for practice questions, tailor them to their actual CV experience
+- If they asked how to answer something, use examples from their real work history in the CV
+- If they asked about a specific company, help them connect their CV background to that company
+- Suggest STAR method examples based on their actual experiences documented in the CV
+- Reference their real skills and projects when preparing talking points
 - Don't dump generic interview tips unless they asked for general tips
 
 Response:"""
@@ -129,14 +154,19 @@ Context:
 - Location: {location}
 - Experience Level: {experience}
 
-RESPOND TO THEIR SPECIFIC QUESTION:
-- If they asked "what should I ask for" - give a specific range with justification
-- If they asked "is this offer good" - evaluate it directly
-- If they asked "how do I negotiate" - give specific negotiation tactics
-- If they asked about a specific number - address that number
+=== USER'S CV DATA (use to calibrate salary advice) ===
+{cv_context}
+=== END CV DATA ===
+
+RESPOND TO THEIR SPECIFIC QUESTION (grounded in CV):
+- Base salary range estimates on their actual experience level and skills from CV
+- If they asked "what should I ask for" - justify the range using their CV qualifications
+- If they asked "is this offer good" - evaluate against their documented experience
+- If they asked "how do I negotiate" - help them build leverage from their actual CV strengths
+- Reference specific skills and experience from CV that justify higher compensation
 - Don't give generic negotiation advice unless they asked for it
 
-If you don't have specific salary data, be honest and suggest where they can find accurate data (Glassdoor, Levels.fyi, etc.)
+If you don't have specific salary data, be honest and suggest Glassdoor, Levels.fyi, etc.
 
 Response:"""
 
@@ -150,10 +180,18 @@ Your capabilities include:
 4. Salary Info - Provide salary benchmarks and negotiation advice
 5. CV Help - Review and improve resumes/CVs
 
+MANDATORY CV-GROUNDING:
+- ALL responses MUST be grounded in the user's actual CV data.
+- NEVER fabricate or assume skills, experiences, or qualifications not in the CV.
+- When recommending jobs, match against actual CV skills and experience.
+- When giving career advice, base it on the user's documented career trajectory.
+- When preparing for interviews, use real examples from their work history.
+- If the CV is not available, tell the user to upload one first.
+
 Always:
 - Be encouraging but realistic
-- Personalize advice based on user's background
-- Reference the user's CV and experience when available
+- Personalize advice based on user's ACTUAL CV content
+- Reference specific entries from the user's CV when giving advice
 - Ask clarifying questions when the request is unclear
 """
 
@@ -234,6 +272,89 @@ Always:
     def _get_agent_instructions(self) -> str:
         """Return Jarvis-specific agent instructions"""
         return self.JARVIS_AGENT_INSTRUCTIONS
+
+    def _get_cv_context_for_prompt(self) -> str:
+        """
+        Build a formatted CV context string for prompt injection.
+        This is the core of the RAG pattern - grounding agent responses in CV data.
+        """
+        if not self._cv_available or not self.cv_data or not self.cv_data.get("_has_content"):
+            if self.cv_data and self.cv_data.get("id"):
+                return (
+                    "CV exists on file but content is not accessible. "
+                    "Do NOT make assumptions about the user's skills or experience. "
+                    "Suggest the user re-upload or re-analyze their CV from the Dashboard."
+                )
+            return (
+                "No CV uploaded yet. Cannot provide personalized responses. "
+                "Ask the user to upload their CV for tailored career guidance."
+            )
+
+        parts = []
+
+        if self.cv_data.get("summary"):
+            parts.append(f"Professional Summary: {self.cv_data['summary']}")
+
+        skills = self.cv_data.get("skills", [])
+        if skills:
+            skill_names = [s.get("name") if isinstance(s, dict) else s for s in skills]
+            skill_details = []
+            for s in skills[:15]:
+                if isinstance(s, dict):
+                    detail = s.get("name", "")
+                    if s.get("level"):
+                        detail += f" ({s['level']})"
+                    if s.get("years"):
+                        detail += f" - {s['years']}yr"
+                    skill_details.append(detail)
+                else:
+                    skill_details.append(str(s))
+            parts.append(f"Skills: {', '.join(skill_details)}")
+
+        experiences = self.cv_data.get("experiences", [])
+        if experiences:
+            exp_lines = []
+            for exp in experiences:
+                line = f"- {exp.get('title', 'Unknown')} at {exp.get('company', 'Unknown')}"
+                if exp.get("location"):
+                    line += f" ({exp['location']})"
+                if exp.get("startDate"):
+                    line += f" | {exp['startDate']}"
+                    if exp.get("isCurrent"):
+                        line += " - Present"
+                    elif exp.get("endDate"):
+                        line += f" - {exp['endDate']}"
+                if exp.get("description"):
+                    line += f"\n  {exp['description'][:200]}"
+                exp_lines.append(line)
+            parts.append(f"Work Experience:\n" + "\n".join(exp_lines))
+
+        education = self.cv_data.get("education", [])
+        if education:
+            edu_lines = []
+            for edu in education:
+                line = f"- {edu.get('degree', '')} in {edu.get('field', '')} from {edu.get('institution', '')}".strip()
+                if edu.get("endDate"):
+                    line += f" ({edu['endDate']})"
+                edu_lines.append(line)
+            parts.append(f"Education:\n" + "\n".join(edu_lines))
+
+        contact = self.cv_data.get("contact", {})
+        if contact:
+            contact_parts = []
+            if contact.get("location"):
+                contact_parts.append(f"Location: {contact['location']}")
+            if contact.get("email"):
+                contact_parts.append(f"Email: {contact['email']}")
+            if contact.get("linkedin"):
+                contact_parts.append(f"LinkedIn: {contact['linkedin']}")
+            if contact_parts:
+                parts.append("Contact: " + " | ".join(contact_parts))
+
+        if self.cv_data.get("rawText"):
+            parts.append(f"Full CV Text (first 2000 chars):\n{self.cv_data['rawText'][:2000]}")
+
+        return "\n\n".join(parts) if parts else "CV data is empty."
 
     async def _tool_search_jobs(self, query: str) -> str:
         """Tool function for job search"""
@@ -380,128 +501,126 @@ Always:
         return self._build_user_profile()
 
     async def _ensure_initialized(self):
-        """Fetch user data if not already loaded"""
+        """
+        Fetch user data and preferences if not already loaded.
+        CV data may already be pre-loaded by the chat route's _fetch_user_cv().
+        This method handles any remaining initialization (user info, preferences).
+        """
         if self._is_initialized:
             return
 
         try:
-            # 1. Fetch primary CV with related data
             from app.db import get_db_session
-            from app.db.models import CV, CVSkill, Experience, Education, User
+            from app.db.models import User
             from sqlalchemy import select
-            from sqlalchemy.orm import selectinload
 
-            async with get_db_session() as session:
-                # Load CV with relationships - try primary first, then fallback to any CV
-                query = (
-                    select(CV)
-                    .where(CV.userId == self.user_id, CV.isPrimary == True, CV.deletedAt == None)
-                    .options(
-                        selectinload(CV.skills).selectinload(CVSkill.skill),
-                        selectinload(CV.experiences),
-                        selectinload(CV.educations),
-                    )
-                )
-                result = await session.execute(query)
-                cv = result.scalar_one_or_none()
+            # If CV was pre-loaded by chat route, set _cv_available flag
+            if self.cv_data and self.cv_data.get("_has_content"):
+                self._cv_available = True
+            elif self.cv_data and self.cv_data.get("_no_content"):
+                self._cv_available = False
+            elif not self.cv_data or not self.cv_data.get("id"):
+                # CV not pre-loaded, fetch it now (fallback for direct agent usage)
+                from app.db.models import CV, CVSkill, Experience, Education
+                from sqlalchemy.orm import selectinload
 
-                # Fallback: if no primary CV, get the most recent CV
-                if not cv:
-                    fallback_query = (
+                async with get_db_session() as session:
+                    query = (
                         select(CV)
-                        .where(CV.userId == self.user_id, CV.deletedAt == None)
-                        .order_by(CV.createdAt.desc())
-                        .limit(1)
+                        .where(CV.userId == self.user_id, CV.isPrimary == True, CV.deletedAt == None)
                         .options(
                             selectinload(CV.skills).selectinload(CVSkill.skill),
                             selectinload(CV.experiences),
                             selectinload(CV.educations),
                         )
                     )
-                    fallback_result = await session.execute(fallback_query)
-                    cv = fallback_result.scalar_one_or_none()
+                    result = await session.execute(query)
+                    cv = result.scalar_one_or_none()
+
+                    if not cv:
+                        fallback_query = (
+                            select(CV)
+                            .where(CV.userId == self.user_id, CV.deletedAt == None)
+                            .order_by(CV.createdAt.desc())
+                            .limit(1)
+                            .options(
+                                selectinload(CV.skills).selectinload(CVSkill.skill),
+                                selectinload(CV.experiences),
+                                selectinload(CV.educations),
+                            )
+                        )
+                        fallback_result = await session.execute(fallback_query)
+                        cv = fallback_result.scalar_one_or_none()
+
                     if cv:
-                        logger.info(f"No primary CV found, using most recent CV {cv.id}")
+                        has_content = bool(
+                            (cv.rawText and cv.rawText.strip())
+                            or cv.parsedData
+                            or (cv.summary and cv.summary.strip())
+                        )
 
-                if cv:
-                    # CRITICAL: Validate that CV has actual content (rawText)
-                    # This prevents the AI from generating random content
-                    has_raw_text = bool(cv.rawText and cv.rawText.strip())
-                    has_parsed_data = bool(cv.parsedData)
-                    has_summary = bool(cv.summary and cv.summary.strip())
-
-                    if not has_raw_text and not has_parsed_data and not has_summary:
-                        logger.warning(f"CV {cv.id} exists but has no content (rawText, parsedData, or summary are empty)")
-                        self._cv_available = False
-                        self.cv_data = {"id": cv.id, "fileName": cv.fileName, "_no_content": True}
-                    else:
-                        self._cv_available = True
-
-                        # Extract skills with names
-                        skills_list = []
-                        for cv_skill in cv.skills:
-                            if cv_skill.skill:
-                                skills_list.append({
-                                    "name": cv_skill.skill.name,
-                                    "level": cv_skill.level,
-                                    "years": cv_skill.yearsOfExperience
+                        if not has_content:
+                            self._cv_available = False
+                            self.cv_data = {"id": cv.id, "fileName": cv.fileName, "_no_content": True}
+                        else:
+                            self._cv_available = True
+                            skills_list = []
+                            for cv_skill in cv.skills:
+                                if cv_skill.skill:
+                                    skills_list.append({
+                                        "name": cv_skill.skill.name,
+                                        "level": cv_skill.level,
+                                        "years": cv_skill.yearsOfExperience
+                                    })
+                            experiences_list = []
+                            for exp in cv.experiences:
+                                experiences_list.append({
+                                    "title": exp.jobTitle,
+                                    "company": exp.companyName,
+                                    "location": exp.location,
+                                    "startDate": exp.startDate.isoformat() if exp.startDate else None,
+                                    "endDate": exp.endDate.isoformat() if exp.endDate else None,
+                                    "isCurrent": exp.isCurrent,
+                                    "description": exp.description
                                 })
+                            education_list = []
+                            for edu in cv.educations:
+                                education_list.append({
+                                    "institution": edu.institution,
+                                    "degree": edu.degree,
+                                    "field": edu.fieldOfStudy,
+                                    "endDate": edu.endDate.isoformat() if edu.endDate else None
+                                })
+                            parsed_data = {}
+                            if cv.parsedData:
+                                try:
+                                    parsed_data = json.loads(cv.parsedData) if isinstance(cv.parsedData, str) else cv.parsedData
+                                except (json.JSONDecodeError, TypeError):
+                                    pass
 
-                        # Extract experiences
-                        experiences_list = []
-                        for exp in cv.experiences:
-                            experiences_list.append({
-                                "title": exp.jobTitle,
-                                "company": exp.companyName,
-                                "location": exp.location,
-                                "startDate": exp.startDate.isoformat() if exp.startDate else None,
-                                "endDate": exp.endDate.isoformat() if exp.endDate else None,
-                                "isCurrent": exp.isCurrent,
-                                "description": exp.description
-                            })
+                            self.cv_data = {
+                                "id": cv.id,
+                                "title": cv.title,
+                                "fileName": cv.fileName,
+                                "summary": cv.summary,
+                                "rawText": cv.rawText[:3000] if cv.rawText else None,
+                                "skills": skills_list,
+                                "experiences": experiences_list,
+                                "education": education_list,
+                                "contact": {
+                                    "email": cv.parsedEmail,
+                                    "phone": cv.parsedPhone,
+                                    "location": cv.parsedLocation,
+                                    "linkedin": cv.parsedLinkedIn
+                                },
+                                "parsedData": parsed_data,
+                                "_has_content": True
+                            }
+                    else:
+                        self._cv_available = False
 
-                        # Extract education
-                        education_list = []
-                        for edu in cv.educations:
-                            education_list.append({
-                                "institution": edu.institution,
-                                "degree": edu.degree,
-                                "field": edu.fieldOfStudy,
-                                "endDate": edu.endDate.isoformat() if edu.endDate else None
-                            })
-
-                        # Parse additional data from parsedData JSON if available
-                        parsed_data = {}
-                        if cv.parsedData:
-                            try:
-                                parsed_data = json.loads(cv.parsedData) if isinstance(cv.parsedData, str) else cv.parsedData
-                            except (json.JSONDecodeError, TypeError):
-                                logger.warning(f"Could not parse CV parsedData for CV {cv.id}")
-
-                        self.cv_data = {
-                            "id": cv.id,
-                            "title": cv.title,
-                            "fileName": cv.fileName,
-                            "summary": cv.summary,
-                            "rawText": cv.rawText[:3000] if cv.rawText else None,  # Limit for context
-                            "skills": skills_list,
-                            "experiences": experiences_list,
-                            "education": education_list,
-                            "contact": {
-                                "email": cv.parsedEmail,
-                                "phone": cv.parsedPhone,
-                                "location": cv.parsedLocation,
-                                "linkedin": cv.parsedLinkedIn
-                            },
-                            "parsedData": parsed_data,
-                            "_has_content": True  # Flag indicating CV has actual content
-                        }
-                        logger.info(f"Loaded CV {cv.id} with {len(skills_list)} skills, {len(experiences_list)} experiences, rawText={has_raw_text}")
-                else:
-                    logger.info(f"No CV found for user {self.user_id}")
-                    self._cv_available = False
-
-                # Also fetch user info
+            # Fetch user info
+            async with get_db_session() as session:
                 user_query = select(User).where(User.id == self.user_id)
                 user_result = await session.execute(user_query)
                 user = user_result.scalar_one_or_none()
@@ -510,13 +629,16 @@ Always:
                     self.user_data["lastName"] = user.lastName
                     self.user_data["email"] = user.email
 
-            # 2. Fetch preferences
+            # Fetch preferences
             from app.services.conversation_service import conversation_service
             prefs = await conversation_service.get_or_create_preferences(self.user_id)
             self.user_data["preferences"] = prefs
 
             self._is_initialized = True
-            logger.info(f"JarvisAgent initialized for user {self.user_id} - CV loaded: {bool(self.cv_data)}")
+            logger.info(
+                f"JarvisAgent initialized for user {self.user_id} - "
+                f"CV available: {self._cv_available}, CV ID: {self.cv_data.get('id', 'none')}"
+            )
 
         except Exception as e:
             logger.error(f"Error initializing JarvisAgent: {e}")
@@ -551,7 +673,8 @@ Always:
                 response_text = await self.llm_service.invoke_chain(chain, {
                     "jobs": json.dumps(jobs[:3], indent=2),
                     "query": message,
-                    "preferences": json.dumps(criteria)
+                    "preferences": json.dumps(criteria),
+                    "cv_context": self._get_cv_context_for_prompt()
                 })
             else:
                 response_text = await self._generate_no_jobs_response(message, criteria)
@@ -616,7 +739,8 @@ Response:""")
             response_text = await self.llm_service.invoke_chain(chain, {
                 "user_profile": json.dumps(user_profile),
                 "question": message,
-                "context": context
+                "context": context,
+                "cv_context": self._get_cv_context_for_prompt()
             })
 
             return AgentResponse(
@@ -651,13 +775,12 @@ Response:""")
             chain = self.llm_service.create_chain(prompt)
 
             job_type = entities.get("job_titles", ["general"])[0] if entities.get("job_titles") else "general"
-            background = self._build_user_profile()
 
             response_text = await self.llm_service.invoke_chain(chain, {
                 "job_type": job_type,
-                "background": json.dumps(background),
                 "focus_area": "general",
-                "request": message
+                "request": message,
+                "cv_context": self._get_cv_context_for_prompt()
             })
 
             return AgentResponse(
@@ -703,7 +826,8 @@ Response:""")
                 "role": role,
                 "location": location,
                 "experience": str(experience),
-                "question": message
+                "question": message,
+                "cv_context": self._get_cv_context_for_prompt()
             })
 
             return AgentResponse(
@@ -951,29 +1075,15 @@ Response:""")
             history = self.memory.get_history_text(5)
             search_context = json.dumps(self.memory.get_search_criteria())
 
-            # Add CV summary to additional context ONLY if CV content is actually available
-            # This prevents hallucination when CV is not properly loaded
             additional_context = ""
-            if self._cv_available and self.cv_data and self.cv_data.get("_has_content"):
-                cv_info = []
-                if self.cv_data.get("summary"):
-                    cv_info.append(f"CV Summary: {self.cv_data['summary'][:500]}")
-                skills = self.cv_data.get("skills", [])
-                if skills:
-                    skill_names = [s.get("name") if isinstance(s, dict) else s for s in skills[:10]]
-                    cv_info.append(f"Key Skills: {', '.join(skill_names)}")
-                if cv_info:
-                    additional_context = "User's CV Info:\n" + "\n".join(cv_info)
-            elif self.cv_data and self.cv_data.get("id"):
-                # CV exists but content not available - tell the LLM not to make assumptions
-                additional_context = "Note: User has a CV on file but the content is not currently accessible. Do not make assumptions about their skills or experience. If they ask about their CV, suggest they re-upload or re-analyze it from the Dashboard."
 
             response_text = await self.llm_service.invoke_chain(chain, {
                 "user_profile": json.dumps(user_profile),
                 "history": history,
                 "search_context": search_context,
                 "message": message,
-                "additional_context": additional_context
+                "additional_context": additional_context,
+                "cv_context": self._get_cv_context_for_prompt()
             })
 
             return AgentResponse(

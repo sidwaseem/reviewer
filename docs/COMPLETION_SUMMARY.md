@@ -212,6 +212,12 @@ All routes implement:
 - ✅ Receive interview notifications
 - ✅ Confirm/cancel interviews
 - ✅ Track application status
+- ✅ **AI Chat (Jarvis) grounded in actual CV content** (NEW - Feb 2026)
+  - Job recommendations based on real skills and experience from CV
+  - Career advice tailored to documented career trajectory
+  - Interview prep using actual work history for STAR examples
+  - Salary guidance calibrated to CV experience level
+  - CV review with specific feedback on uploaded content
 
 ### For Employers
 - ✅ Create and manage company profiles
@@ -222,6 +228,10 @@ All routes implement:
 - ✅ Schedule interviews
 - ✅ Manage interview status
 - ✅ Receive application notifications
+- ✅ **AI Chat (Friday) with company context and CV-grounded screening** (NEW - Feb 2026)
+  - Candidate screening based on actual CV data only
+  - Outreach messages referencing real candidate profiles
+  - Company data auto-loaded for contextual recruiting
 
 ---
 

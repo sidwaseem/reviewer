@@ -1,6 +1,6 @@
 # Implementation Status - CV Review Application
 
-**Last Updated:** January 26, 2026
+**Last Updated:** February 6, 2026
 
 This document tracks the implementation status of all features defined in the [Frontend Architecture](./architecture/FRONTEND_STRUCTURE.md).
 
@@ -223,6 +223,39 @@ This document tracks the implementation status of all features defined in the [F
 
 ---
 
+## AI Chat Agents - CV-Grounded RAG ✅ DONE (Feb 2026)
+
+### Chat Agent CV Integration ✅ DONE
+- [x] Pre-fetch user CV from database on agent initialization (RAG pattern)
+- [x] `_fetch_user_cv()` extracts skills, experiences, education, contact, raw text
+- [x] CV data passed to agent constructors at creation time (not lazy-loaded)
+- [x] All agent prompts include `{cv_context}` with structured CV data
+- [x] Agents strictly grounded in CV content - never hallucinate or assume qualifications
+- [x] Graceful handling when no CV is uploaded (prompts user to upload)
+
+### Jarvis Agent (Job Seeker) - CV-Grounded ✅ DONE
+- [x] `_get_cv_context_for_prompt()` formats full CV (summary, skills, experience, education)
+- [x] Job search handler matches jobs against actual CV skills/experience
+- [x] Career advice handler bases guidance on documented career trajectory
+- [x] Interview prep handler generates practice questions from real work history
+- [x] Salary handler calibrates ranges to actual experience level from CV
+- [x] General handler injects full CV context for all responses
+- [x] CV help handler validates content exists before giving feedback
+
+### Friday Agent (Recruiter) - CV-Grounded ✅ DONE
+- [x] `_ensure_initialized()` loads employer company data from database
+- [x] Candidate screening only evaluates based on actual CV/profile data
+- [x] Outreach generation references real candidate details
+- [x] Company context injected into all recruiter prompts
+
+### Base Agent Architecture ✅ DONE
+- [x] System prompt enforces CV-grounding rules across all agents
+- [x] `_get_cv_context_for_prompt()` base method (overridable by subclasses)
+- [x] `invoke_agent()` and `_invoke_llm_direct()` pass `cv_context` to all LLM calls
+- [x] Anti-hallucination safeguards in all prompt templates
+
+---
+
 ## Pending Features / Next Steps
 
 ### Analytics & Reporting ⏳ PENDING
@@ -274,7 +307,7 @@ This document tracks the implementation status of all features defined in the [F
 
 ## Summary
 
-**Overall Completion:** ~95% of core features implemented
+**Overall Completion:** ~97% of core features implemented
 
 **Core Features Status:**
 - ✅ Authentication & User Management
@@ -285,3 +318,4 @@ This document tracks the implementation status of all features defined in the [F
 - ✅ Dark Mode & Responsive Design
 - ✅ Employer Dashboard & Analytics
 - ✅ Interview Scheduling & Kanban
+- ✅ AI Chat Agents with CV-Grounded RAG (NEW - Feb 2026)

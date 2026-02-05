@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     LOCAL_LLM_ENDPOINT: Optional[str] = None
     LOCAL_LLM_MODEL: Optional[str] = None
 
+    # OpenRouter Configuration
+    OPENROUTER_API_KEY: Optional[str] = None
+    OPENROUTER_MODEL: str = "openrouter/auto"
+    OPENROUTER_SITE_URL: Optional[str] = None
+    OPENROUTER_SITE_NAME: Optional[str] = None
+
     # CV Parsing Mode: "ultra_fast" (1 LLM call), "fast" (2-3 calls), "full" (4 calls)
     # Use "ultra_fast" or "fast" for local LLMs to avoid timeouts
     CV_PARSE_MODE: str = "fast"

@@ -133,16 +133,31 @@ Respond with a JSON object containing only the entities found (omit empty fields
     # Base system prompt for LangChain agent
     AGENT_SYSTEM_PROMPT = """You are a helpful AI assistant. Use the available tools to help the user with their request.
 
+CRITICAL - CV-GROUNDED RESPONSES:
+You MUST ground ALL your responses in the user's actual CV data provided below.
+- ONLY reference skills, experiences, education, and qualifications that appear in the CV.
+- NEVER invent, assume, or hallucinate information not present in the CV.
+- If the CV does not contain information relevant to the user's question, clearly state that
+  the information is not available in their CV and suggest they update it.
+- When giving career advice, job recommendations, or interview prep, tailor everything
+  specifically to what is documented in the CV.
+- If no CV data is available, inform the user that you need their CV to provide personalized
+  responses and ask them to upload one.
+
 When responding:
 1. Be direct and address the user's specific question
 2. Use tools when they can provide better answers
 3. Remember context from the conversation history
 4. Be professional but friendly
+5. Always cite specific CV details when making recommendations
 
 {agent_instructions}
 
 Current user profile:
 {user_profile}
+
+User's CV Data:
+{cv_context}
 """
 
     def __init__(
@@ -288,6 +303,7 @@ Current user profile:
                     "input": message,
                     "agent_instructions": self._get_agent_instructions(),
                     "user_profile": user_profile,
+                    "cv_context": self._get_cv_context_for_prompt(),
                 },
                 config={"configurable": {"session_id": self.user_id}}
             )
@@ -317,6 +333,7 @@ Current user profile:
         result = await self.llm_service.invoke_chain(chain, {
             "agent_instructions": self._get_agent_instructions(),
             "user_profile": json.dumps(self._build_user_profile_for_agent()),
+            "cv_context": self._get_cv_context_for_prompt(),
             "history": memory.get_history_text(10),
             "input": message,
         })
@@ -332,6 +349,14 @@ Current user profile:
             "user_id": self.user_id,
             **self.user_data
         }
+
+    def _get_cv_context_for_prompt(self) -> str:
+        """
+        Build a formatted CV context string for injection into prompts.
+        Subclasses with CV data should override this.
+        Returns 'No CV data available' by default.
+        """
+        return "No CV data available. Ask the user to upload their CV for personalized responses."
 
     @abstractmethod
     async def process_message(self, message: str) -> AgentResponse:

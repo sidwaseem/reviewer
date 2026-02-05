@@ -519,6 +519,35 @@ PROB.     | Delivery | Security |
 
 ---
 
-*Document Version: 1.0*
-*Last Updated: January 2026*
+---
+
+## 9. Recent Feature Additions (February 2026)
+
+### AI Chat Agent CV-Grounded RAG ✅ COMPLETE
+
+**Category:** Strategic Investment (High Value, High Effort) - NOW DELIVERED
+
+**What was implemented:**
+- Chat agents (Jarvis for job seekers, Friday for recruiters) initialized with user's CV from database
+- RAG (Retrieval-Augmented Generation) pattern: CV data injected into every LLM prompt
+- All agent responses strictly grounded in actual CV content - no hallucination
+- Pre-fetching of CV at agent creation time for immediate availability
+
+**Impact:**
+- Eliminates generic AI responses - every answer is personalized to the user's real background
+- Job recommendations matched against actual skills documented in CV
+- Interview prep generates practice questions from real work history
+- Salary advice calibrated to documented experience level
+- Candidate screening (Friday) evaluates only based on real CV qualifications
+
+**Files involved:**
+- `ai-service/app/api/routes/chat.py` - CV pre-fetching, async agent creation
+- `ai-service/app/agents/base_agent.py` - CV-grounding in system prompt
+- `ai-service/app/agents/jarvis_agent.py` - Full CV injection in all handlers
+- `ai-service/app/agents/friday_agent.py` - Company data loading, CV-grounded screening
+
+---
+
+*Document Version: 1.1*
+*Last Updated: February 2026*
 *Next Review: Post-MVP Launch*

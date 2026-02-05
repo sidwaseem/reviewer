@@ -5,7 +5,7 @@
 /**
  * Supported AI providers
  */
-export type AIProvider = "openai" | "anthropic" | "local" | "google";
+export type AIProvider = "openai" | "anthropic" | "local" | "google" | "openrouter";
 
 /**
  * AI model identifiers
@@ -146,6 +146,68 @@ export const AVAILABLE_MODELS: Record<string, AIModel> = {
     costPer1kInput: 0,
     costPer1kOutput: 0,
     capabilities: ["text-generation"],
+  },
+  // OpenRouter models
+  "openrouter/claude-3.5-sonnet": {
+    provider: "openrouter",
+    modelId: "anthropic/claude-3.5-sonnet",
+    displayName: "Claude 3.5 Sonnet (OpenRouter)",
+    contextWindow: 200000,
+    costPer1kInput: 0.003,
+    costPer1kOutput: 0.015,
+    capabilities: [
+      "text-generation",
+      "structured-output",
+      "vision",
+      "code-generation",
+    ],
+  },
+  "openrouter/gpt-4o": {
+    provider: "openrouter",
+    modelId: "openai/gpt-4o",
+    displayName: "GPT-4o (OpenRouter)",
+    contextWindow: 128000,
+    costPer1kInput: 0.005,
+    costPer1kOutput: 0.015,
+    capabilities: [
+      "text-generation",
+      "structured-output",
+      "function-calling",
+      "vision",
+      "code-generation",
+    ],
+  },
+  "openrouter/llama-3.3-70b": {
+    provider: "openrouter",
+    modelId: "meta-llama/llama-3.3-70b-instruct",
+    displayName: "Llama 3.3 70B (OpenRouter)",
+    contextWindow: 131072,
+    costPer1kInput: 0.00035,
+    costPer1kOutput: 0.0004,
+    capabilities: ["text-generation", "structured-output", "code-generation"],
+  },
+  "openrouter/deepseek-v3": {
+    provider: "openrouter",
+    modelId: "deepseek/deepseek-chat",
+    displayName: "DeepSeek V3 (OpenRouter)",
+    contextWindow: 64000,
+    costPer1kInput: 0.00027,
+    costPer1kOutput: 0.0011,
+    capabilities: ["text-generation", "structured-output", "code-generation"],
+  },
+  "openrouter/gemini-2.0-flash": {
+    provider: "openrouter",
+    modelId: "google/gemini-2.0-flash-001",
+    displayName: "Gemini 2.0 Flash (OpenRouter)",
+    contextWindow: 1048576,
+    costPer1kInput: 0.0001,
+    costPer1kOutput: 0.0004,
+    capabilities: [
+      "text-generation",
+      "structured-output",
+      "vision",
+      "code-generation",
+    ],
   },
 };
 
@@ -328,6 +390,7 @@ export interface AIServiceConfig {
     anthropic?: AnthropicConfig;
     google?: GoogleConfig;
     local?: LocalLLMConfig;
+    openrouter?: OpenRouterConfig;
   };
   defaultProvider: AIProvider;
   fallbackEnabled: boolean;
@@ -361,6 +424,13 @@ export interface LocalLLMConfig {
   endpoint: string;
   defaultModel: string;
   timeout: number;
+}
+
+export interface OpenRouterConfig {
+  apiKey: string;
+  defaultModel: string;
+  siteUrl?: string;
+  siteName?: string;
 }
 
 export interface CacheConfig {
@@ -397,6 +467,36 @@ export interface RetryConfig {
 }
 
 /**
+ * Streaming response chunk
+ */
+export interface AIStreamChunk {
+  content: string;
+  done: boolean;
+  metadata?: {
+    finishReason?: string;
+    usage?: {
+      promptTokens: number;
+      completionTokens: number;
+      totalTokens: number;
+    };
+  };
+}
+
+/**
+ * Streaming callback function type
+ */
+export type StreamCallback = (chunk: AIStreamChunk) => void;
+
+/**
+ * Extended AI Request options with streaming
+ */
+export interface AIStreamingRequestOptions extends AIRequestOptions {
+  stream?: boolean;
+  onChunk?: StreamCallback;
+  signal?: AbortSignal;
+}
+
+/**
  * Task types for AI operations
  */
 export type AITaskType =
@@ -419,7 +519,7 @@ export interface AITask {
   type: AITaskType;
   complexity: TaskComplexity;
   input: Record<string, unknown>;
-  options?: AIRequestOptions;
+  options?: AIStreamingRequestOptions;
   priority?: "low" | "normal" | "high";
   timeout?: number;
   createdAt: Date;

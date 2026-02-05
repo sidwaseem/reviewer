@@ -77,7 +77,7 @@ async def start_conversation(
         # Process initial message if provided
         if request.initial_message:
             # Get agent
-            agent = _get_agent(request.agent_type.value, user_id)
+            agent = await _get_agent(request.agent_type.value, user_id)
 
             # Process message
             agent_response = await agent.process_message(request.initial_message)
@@ -99,7 +99,7 @@ async def start_conversation(
             suggestions = agent_response.suggestions
         else:
             # Get default greeting and suggestions
-            agent = _get_agent(request.agent_type.value, user_id)
+            agent = await _get_agent(request.agent_type.value, user_id)
             if request.agent_type.value == "JARVIS":
                 initial_response = "Hi! I'm Jarvis, your AI career assistant. I can help you find jobs, prepare for interviews, improve your CV, and give career advice. What would you like to work on today?"
                 suggestions = ["Help me find a job", "Interview preparation", "Review my CV", "Career advice"]
@@ -150,7 +150,7 @@ async def send_message(
             raise HTTPException(status_code=400, detail="Conversation is not active")
 
         # Get agent
-        agent = _get_agent(conversation["agentType"], user_id)
+        agent = await _get_agent(conversation["agentType"], user_id)
 
         # Load conversation context into agent
         if conversation.get("context"):
@@ -516,11 +516,148 @@ async def update_preferences(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-def _get_agent(agent_type: str, user_id: str):
-    """Get the appropriate agent based on type."""
+async def _get_agent(agent_type: str, user_id: str):
+    """
+    Get the appropriate agent based on type, pre-initialized with user CV data.
+    Fetches the user's CV from the database so the agent can ground all responses
+    in actual CV content (RAG pattern).
+    """
+    cv_data = await _fetch_user_cv(user_id)
+
     if agent_type == "JARVIS":
-        return JarvisAgent(user_id=user_id)
+        agent = JarvisAgent(user_id=user_id, cv_data=cv_data)
+        return agent
     elif agent_type == "FRIDAY":
-        return FridayAgent(user_id=user_id)
+        agent = FridayAgent(user_id=user_id)
+        return agent
     else:
         raise ValueError(f"Unknown agent type: {agent_type}")
+
+
+async def _fetch_user_cv(user_id: str) -> dict:
+    """
+    Fetch the user's CV from the database for agent initialization.
+    Returns parsed CV data dict or empty dict if no CV found.
+    This enables agents to ground all responses in actual CV content.
+    """
+    try:
+        from app.db import get_db_session
+        from app.db.models import CV, CVSkill, Experience, Education
+        from sqlalchemy import select
+        from sqlalchemy.orm import selectinload
+
+        async with get_db_session() as session:
+            # Try primary CV first
+            query = (
+                select(CV)
+                .where(CV.userId == user_id, CV.isPrimary == True, CV.deletedAt == None)
+                .options(
+                    selectinload(CV.skills).selectinload(CVSkill.skill),
+                    selectinload(CV.experiences),
+                    selectinload(CV.educations),
+                )
+            )
+            result = await session.execute(query)
+            cv = result.scalar_one_or_none()
+
+            # Fallback to most recent CV
+            if not cv:
+                fallback_query = (
+                    select(CV)
+                    .where(CV.userId == user_id, CV.deletedAt == None)
+                    .order_by(CV.createdAt.desc())
+                    .limit(1)
+                    .options(
+                        selectinload(CV.skills).selectinload(CVSkill.skill),
+                        selectinload(CV.experiences),
+                        selectinload(CV.educations),
+                    )
+                )
+                fallback_result = await session.execute(fallback_query)
+                cv = fallback_result.scalar_one_or_none()
+
+            if not cv:
+                logger.info(f"No CV found for user {user_id}")
+                return {}
+
+            # Validate CV has actual content
+            has_content = bool(
+                (cv.rawText and cv.rawText.strip())
+                or cv.parsedData
+                or (cv.summary and cv.summary.strip())
+            )
+
+            if not has_content:
+                logger.warning(f"CV {cv.id} exists but has no content")
+                return {"id": cv.id, "fileName": cv.fileName, "_no_content": True}
+
+            # Extract skills
+            skills_list = []
+            for cv_skill in cv.skills:
+                if cv_skill.skill:
+                    skills_list.append({
+                        "name": cv_skill.skill.name,
+                        "level": cv_skill.level,
+                        "years": cv_skill.yearsOfExperience
+                    })
+
+            # Extract experiences
+            experiences_list = []
+            for exp in cv.experiences:
+                experiences_list.append({
+                    "title": exp.jobTitle,
+                    "company": exp.companyName,
+                    "location": exp.location,
+                    "startDate": exp.startDate.isoformat() if exp.startDate else None,
+                    "endDate": exp.endDate.isoformat() if exp.endDate else None,
+                    "isCurrent": exp.isCurrent,
+                    "description": exp.description
+                })
+
+            # Extract education
+            education_list = []
+            for edu in cv.educations:
+                education_list.append({
+                    "institution": edu.institution,
+                    "degree": edu.degree,
+                    "field": edu.fieldOfStudy,
+                    "endDate": edu.endDate.isoformat() if edu.endDate else None
+                })
+
+            # Parse parsedData JSON
+            parsed_data = {}
+            if cv.parsedData:
+                try:
+                    import json as _json
+                    parsed_data = _json.loads(cv.parsedData) if isinstance(cv.parsedData, str) else cv.parsedData
+                except (Exception,):
+                    pass
+
+            cv_data = {
+                "id": cv.id,
+                "title": cv.title,
+                "fileName": cv.fileName,
+                "summary": cv.summary,
+                "rawText": cv.rawText[:3000] if cv.rawText else None,
+                "skills": skills_list,
+                "experiences": experiences_list,
+                "education": education_list,
+                "contact": {
+                    "email": cv.parsedEmail,
+                    "phone": cv.parsedPhone,
+                    "location": cv.parsedLocation,
+                    "linkedin": cv.parsedLinkedIn
+                },
+                "parsedData": parsed_data,
+                "_has_content": True
+            }
+
+            logger.info(
+                f"Pre-loaded CV {cv.id} for user {user_id}: "
+                f"{len(skills_list)} skills, {len(experiences_list)} experiences"
+            )
+            return cv_data
+
+    except Exception as e:
+        logger.error(f"Error fetching CV for agent init: {e}")
+        return {}

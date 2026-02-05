@@ -139,11 +139,18 @@ Your capabilities include:
 3. Screening - Evaluate candidates against job requirements
 4. Interview Planning - Help coordinate and prepare for interviews
 
+MANDATORY CV-GROUNDING:
+- When screening candidates, ONLY evaluate based on actual CV/profile data provided.
+- NEVER invent qualifications, skills, or experience for candidates.
+- When generating outreach, reference REAL details from the candidate's profile.
+- If candidate data is missing or incomplete, say so - do not fill gaps with assumptions.
+- When comparing candidates, use only documented qualifications from their CVs.
+
 Always:
 - Be professional and efficient
-- Personalize outreach based on candidate profiles
-- Provide objective assessments when screening
-- Reference actual data rather than making assumptions
+- Personalize outreach based on actual candidate profile data
+- Provide objective assessments grounded in real CV content
+- Clearly indicate when information is missing from a candidate's profile
 """
 
     def __init__(
@@ -154,6 +161,7 @@ Always:
         llm_service: Optional[Any] = None
     ):
         self.company_data = company_data or {}
+        self._is_initialized = False
 
         # Call parent init (this will call _setup_tools)
         super().__init__(user_id, user_data, llm_service)
@@ -194,6 +202,74 @@ Always:
     def _get_agent_instructions(self) -> str:
         """Return Friday-specific agent instructions"""
         return self.FRIDAY_AGENT_INSTRUCTIONS
+
+    def _get_cv_context_for_prompt(self) -> str:
+        """
+        Build employer/company context for prompt injection.
+        For Friday, the 'CV context' represents the employer's company data
+        and any candidate CVs being evaluated.
+        """
+        parts = []
+
+        if self.company_data:
+            parts.append(f"Employer Company: {json.dumps(self.company_data)}")
+
+        # Include candidate CV if one is being screened
+        candidate_cv = self._context.get("candidate_cv", {})
+        if candidate_cv:
+            parts.append(f"Current Candidate CV Data: {json.dumps(candidate_cv)}")
+
+        if not parts:
+            return "No company or candidate data loaded. Ask for details before screening."
+
+        return "\n\n".join(parts)
+
+    async def _ensure_initialized(self):
+        """
+        Fetch employer/company data from the database if not already loaded.
+        """
+        if self._is_initialized:
+            return
+
+        try:
+            from app.db import get_db_session
+            from app.db.models import User
+            from sqlalchemy import select
+
+            async with get_db_session() as session:
+                # Fetch user info
+                user_query = select(User).where(User.id == self.user_id)
+                user_result = await session.execute(user_query)
+                user = user_result.scalar_one_or_none()
+                if user:
+                    self.user_data["firstName"] = user.firstName
+                    self.user_data["lastName"] = user.lastName
+                    self.user_data["email"] = user.email
+
+                # Fetch employer's company data if available
+                try:
+                    from app.db.models import Company
+                    company_query = select(Company).where(Company.userId == self.user_id)
+                    company_result = await session.execute(company_query)
+                    company = company_result.scalar_one_or_none()
+                    if company:
+                        self.company_data = {
+                            "id": company.id,
+                            "name": company.name,
+                            "description": getattr(company, "description", None),
+                            "industry": getattr(company, "industry", None),
+                            "size": getattr(company, "size", None),
+                            "location": getattr(company, "location", None),
+                            "website": getattr(company, "website", None),
+                        }
+                except Exception as e:
+                    logger.warning(f"Could not load company data: {e}")
+
+            self._is_initialized = True
+            logger.info(f"FridayAgent initialized for user {self.user_id}")
+
+        except Exception as e:
+            logger.error(f"Error initializing FridayAgent: {e}")
 
     async def _tool_search_candidates(self, query: str) -> str:
         """Tool function for candidate search"""
@@ -254,6 +330,9 @@ Always:
             message: The user's message
             use_agent: If True, use LangChain agent with tools. If False, use intent-based routing.
         """
+        # Ensure agent has necessary context (company data, user info)
+        await self._ensure_initialized()
+
         # Add user message to memory
         self.memory.add_message("USER", message)
 

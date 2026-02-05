@@ -1,7 +1,7 @@
 # Implementation Summary - Remaining Features
 
-**Date**: January 23, 2026
-**Status**: ✅ Complete (90% of features implemented)
+**Date**: February 6, 2026 (Updated)
+**Status**: ✅ Complete (~97% of features implemented)
 
 ## What Was Implemented
 
@@ -323,6 +323,17 @@ docs/
    - [ ] Security review completed
    - [ ] Legal pages ready (Terms, Privacy)
 
+## Recent Updates (February 2026)
+
+### AI Chat Agent CV-Grounded RAG ✅
+Implemented RAG pattern for AI chat agents. Both Jarvis and Friday agents now:
+- Pre-fetch user CV from PostgreSQL at agent initialization
+- Inject full CV context (skills, experience, education, raw text) into all LLM prompts
+- Strictly ground responses in actual CV content (anti-hallucination safeguards)
+- Files: `chat.py`, `base_agent.py`, `jarvis_agent.py`, `friday_agent.py`
+
+See [AI_PROGRESS.md](./architecture/AI_PROGRESS.md) for full architecture details.
+
 ## Known Limitations
 
 1. **Interview Scheduling**: Database model exists but UI not implemented
@@ -330,6 +341,7 @@ docs/
 3. **Job Recommendations**: API endpoint not created (could use job matching logic)
 4. **Employer Pipeline View**: Kanban board not implemented
 5. **Email Notifications**: Service integration needed (SendGrid/AWS SES)
+6. **Conversation Memory Persistence**: Agent memory is per-session, not persisted across conversations
 
 ## Migration Commands
 

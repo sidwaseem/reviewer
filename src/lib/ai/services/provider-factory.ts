@@ -2,6 +2,7 @@ import { AIProviderService } from "./ai-provider.interface";
 import { OpenAIProvider } from "./openai-provider";
 import { LocalProvider } from "./local-provider";
 import { GoogleProvider } from "./google-provider";
+import { OpenRouterProvider } from "./openrouter-provider";
 import { AITask, AIProvider } from "../types/ai-types";
 import { RateLimiter, CostTracker } from "../utils";
 
@@ -21,6 +22,12 @@ export class ProviderFactory {
         enabled: boolean;
         endpoint: string;
         model: string;
+      };
+      openrouter?: {
+        apiKey: string;
+        defaultModel: string;
+        siteUrl?: string;
+        siteName?: string;
       };
     },
   ) {
@@ -51,6 +58,20 @@ export class ProviderFactory {
           config.local.model,
           rateLimiter,
           costTracker,
+        ),
+      );
+    }
+
+    if (config.openrouter?.apiKey) {
+      this.providers.set(
+        "openrouter",
+        new OpenRouterProvider(
+          config.openrouter.apiKey,
+          config.openrouter.defaultModel,
+          rateLimiter,
+          costTracker,
+          config.openrouter.siteUrl,
+          config.openrouter.siteName,
         ),
       );
     }
@@ -107,6 +128,11 @@ export class ProviderFactory {
       return this.providers.get("google")!;
     }
 
+    // Fallback to OpenRouter
+    if (this.providers.has("openrouter")) {
+      return this.providers.get("openrouter")!;
+    }
+
     // Fallback to OpenAI
     if (this.providers.has("openai")) {
       return this.providers.get("openai")!;
@@ -118,5 +144,16 @@ export class ProviderFactory {
     }
 
     throw new Error("No AI providers configured");
+  }
+
+  /**
+   * Get the OpenRouter provider for direct streaming access
+   */
+  getOpenRouterProvider(): OpenRouterProvider | null {
+    const provider = this.providers.get("openrouter");
+    if (provider && provider instanceof OpenRouterProvider) {
+      return provider;
+    }
+    return null;
   }
 }

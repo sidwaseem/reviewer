@@ -22,6 +22,7 @@ export * from "./utils";
 // Services
 export * from "./services/ai-provider.interface";
 export * from "./services/openai-provider";
+export * from "./services/openrouter-provider";
 export * from "./services/provider-factory";
 export * from "./services/ai-service";
 
@@ -39,6 +40,10 @@ export {
   type CVAnalysis,
   type JobMatch,
   type GeneratedJobDescription,
+  type AIStreamChunk,
+  type StreamCallback,
+  type AIStreamingRequestOptions,
+  type OpenRouterConfig,
   AVAILABLE_MODELS,
 } from "./types";
 

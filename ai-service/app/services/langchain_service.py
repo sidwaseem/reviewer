@@ -3,17 +3,31 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import ChatPromptTemplate, PromptTemplate
 from langchain_core.messages import HumanMessage
 from app.core.config import settings
-from typing import Optional
+from typing import Optional, AsyncGenerator, List, Dict, Any, Callable
+from dataclasses import dataclass
 import tiktoken
 import asyncio
 import logging
 import os
 import httpx
+import json
 
 logger = logging.getLogger(__name__)
 
 # Default timeout for LLM requests (seconds)
 DEFAULT_LLM_TIMEOUT = 60
+
+# OpenRouter API endpoint
+OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+
+@dataclass
+class StreamChunk:
+    """Represents a streaming chunk from OpenRouter"""
+    content: str
+    done: bool
+    finish_reason: Optional[str] = None
+    usage: Optional[Dict[str, int]] = None
 
 # Flag to force MockLLM (set via environment variable)
 FORCE_MOCK_LLM = os.getenv("FORCE_MOCK_LLM", "false").lower() in ("true", "1", "yes")
@@ -236,6 +250,11 @@ class LangChainService:
         logger.info(f"LLM Config: LOCAL_LLM_ENABLED={settings.LOCAL_LLM_ENABLED}, api_base={api_base}, model={model_name}")
 
         try:
+            # Check if OpenRouter is configured (priority)
+            if settings.OPENROUTER_API_KEY:
+                self._initialize_openrouter()
+                return
+
             # Check if local LLM is explicitly enabled
             if settings.LOCAL_LLM_ENABLED and api_base:
                 if self._test_local_llm_connection(api_base):
@@ -422,6 +441,195 @@ class LangChainService:
                 "endpoint": None,
                 "status": f"fallback (Gemini error: {str(e)[:50]})"
             }
+
+    def _initialize_openrouter(self):
+        """Initialize OpenRouter LLM (OpenAI-compatible API with streaming support)"""
+        api_key = settings.OPENROUTER_API_KEY
+        model = settings.OPENROUTER_MODEL
+
+        if not api_key:
+            logger.warning("No OpenRouter API key found. Falling back to MockLLM.")
+            self.llm = MockLLM("mock-openrouter")
+            self._model_info = {
+                "provider": "MockLLM",
+                "model": "mock-openrouter",
+                "endpoint": None,
+                "status": "fallback (no OpenRouter API key)"
+            }
+            return
+
+        try:
+            # OpenRouter is OpenAI-compatible, use ChatOpenAI with custom base_url
+            default_headers = {
+                "HTTP-Referer": settings.OPENROUTER_SITE_URL or "https://localhost",
+                "X-Title": settings.OPENROUTER_SITE_NAME or "AI Service",
+            }
+
+            self.llm = ChatOpenAI(
+                model=model,
+                temperature=settings.LLM_TEMPERATURE,
+                max_tokens=settings.LLM_MAX_TOKENS,
+                request_timeout=DEFAULT_LLM_TIMEOUT,
+                api_key=api_key,
+                base_url="https://openrouter.ai/api/v1",
+                default_headers=default_headers,
+            )
+            self._model_info = {
+                "provider": "OpenRouter",
+                "model": model,
+                "endpoint": OPENROUTER_API_URL,
+                "status": "active"
+            }
+            logger.info(f"Initialized OpenRouter with model: {model}")
+        except Exception as e:
+            logger.error(f"Failed to initialize OpenRouter: {e}. Falling back to MockLLM.")
+            self.llm = MockLLM("openrouter-init-failed")
+            self._model_info = {
+                "provider": "MockLLM",
+                "model": "openrouter-init-failed",
+                "endpoint": None,
+                "status": f"fallback (OpenRouter error: {str(e)[:50]})"
+            }
+
+    async def stream_openrouter(
+        self,
+        messages: List[Dict[str, str]],
+        model: Optional[str] = None,
+        temperature: Optional[float] = None,
+        max_tokens: Optional[int] = None,
+        on_chunk: Optional[Callable[[StreamChunk], None]] = None,
+    ) -> AsyncGenerator[StreamChunk, None]:
+        """
+        Stream a completion from OpenRouter using SSE.
+
+        Args:
+            messages: List of message dicts with 'role' and 'content'
+            model: Model to use (defaults to settings.OPENROUTER_MODEL)
+            temperature: Temperature (defaults to settings.LLM_TEMPERATURE)
+            max_tokens: Max tokens (defaults to settings.LLM_MAX_TOKENS)
+            on_chunk: Optional callback for each chunk
+
+        Yields:
+            StreamChunk objects with content and metadata
+        """
+        api_key = settings.OPENROUTER_API_KEY
+        if not api_key:
+            raise ValueError("OPENROUTER_API_KEY not configured")
+
+        model = model or settings.OPENROUTER_MODEL
+        temperature = temperature if temperature is not None else settings.LLM_TEMPERATURE
+        max_tokens = max_tokens or settings.LLM_MAX_TOKENS
+
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": settings.OPENROUTER_SITE_URL or "https://localhost",
+            "X-Title": settings.OPENROUTER_SITE_NAME or "AI Service",
+        }
+
+        payload = {
+            "model": model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "stream": True,
+        }
+
+        full_content = ""
+
+        async with httpx.AsyncClient(timeout=DEFAULT_LLM_TIMEOUT) as client:
+            async with client.stream(
+                "POST",
+                OPENROUTER_API_URL,
+                headers=headers,
+                json=payload,
+            ) as response:
+                if response.status_code != 200:
+                    error_body = await response.aread()
+                    raise Exception(f"OpenRouter API error {response.status_code}: {error_body.decode()}")
+
+                buffer = ""
+                async for chunk in response.aiter_text():
+                    buffer += chunk
+                    lines = buffer.split("\n")
+                    buffer = lines.pop()  # Keep incomplete line in buffer
+
+                    for line in lines:
+                        line = line.strip()
+
+                        # Skip empty lines and comments (OpenRouter processing comments)
+                        if not line or line.startswith(":"):
+                            continue
+
+                        # Handle SSE data lines
+                        if line.startswith("data: "):
+                            data = line[6:]
+
+                            # Check for stream end
+                            if data == "[DONE]":
+                                done_chunk = StreamChunk(content="", done=True)
+                                if on_chunk:
+                                    on_chunk(done_chunk)
+                                yield done_chunk
+                                return
+
+                            try:
+                                parsed = json.loads(data)
+                                if parsed.get("choices"):
+                                    choice = parsed["choices"][0]
+                                    content = choice.get("delta", {}).get("content", "")
+                                    finish_reason = choice.get("finish_reason")
+                                    usage = parsed.get("usage")
+
+                                    if content:
+                                        full_content += content
+                                        stream_chunk = StreamChunk(
+                                            content=content,
+                                            done=False,
+                                            finish_reason=finish_reason,
+                                            usage=usage,
+                                        )
+                                        if on_chunk:
+                                            on_chunk(stream_chunk)
+                                        yield stream_chunk
+
+                                    if finish_reason:
+                                        final_chunk = StreamChunk(
+                                            content="",
+                                            done=True,
+                                            finish_reason=finish_reason,
+                                            usage=usage,
+                                        )
+                                        if on_chunk:
+                                            on_chunk(final_chunk)
+                                        yield final_chunk
+                            except json.JSONDecodeError:
+                                logger.warning(f"Failed to parse SSE chunk: {data}")
+                                continue
+
+    async def invoke_openrouter_streaming(
+        self,
+        messages: List[Dict[str, str]],
+        model: Optional[str] = None,
+        temperature: Optional[float] = None,
+        max_tokens: Optional[int] = None,
+    ) -> str:
+        """
+        Invoke OpenRouter with streaming and return the full response.
+
+        This is a convenience method that collects all chunks and returns
+        the complete response as a string.
+        """
+        full_content = ""
+        async for chunk in self.stream_openrouter(
+            messages=messages,
+            model=model,
+            temperature=temperature,
+            max_tokens=max_tokens,
+        ):
+            if not chunk.done:
+                full_content += chunk.content
+        return full_content
 
     def _initialize_tokenizer(self):
         """Initialize tokenizer for token counting"""

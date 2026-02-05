@@ -26,10 +26,16 @@ export function getAIService(): AIService {
           defaultModel: process.env.LOCAL_LLM_MODEL || "gemini-3-flash-preview",
           timeout: 60000,
         },
+        openrouter: {
+          apiKey: process.env.OPENROUTER_API_KEY || "",
+          defaultModel: process.env.OPENROUTER_MODEL || "anthropic/claude-3.5-sonnet",
+          siteUrl: process.env.SITE_URL,
+          siteName: process.env.SITE_NAME,
+        },
       },
       defaultProvider: "google",
       fallbackEnabled: true,
-      fallbackOrder: ["openai", "google"],
+      fallbackOrder: ["openai", "google", "openrouter"],
       caching: {
         enabled: true,
         ttl: 3600,
