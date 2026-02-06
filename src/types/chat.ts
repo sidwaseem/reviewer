@@ -155,6 +155,16 @@ export interface ConversationListResponse {
   offset: number;
 }
 
+// Attachment metadata for chat file uploads
+export interface AttachmentMetadata {
+  fileName: string;
+  fileType: string;
+  fileUrl?: string;
+  textPreview: string;
+  fileSizeBytes: number;
+  uploadedAt: string;
+}
+
 // Chat state for UI
 export interface ChatState {
   conversation: Conversation | null;

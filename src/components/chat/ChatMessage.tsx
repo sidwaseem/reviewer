@@ -1,11 +1,11 @@
 'use client';
 
 import { formatDistanceToNow } from 'date-fns';
-import { User } from 'lucide-react';
+import { User, FileText } from 'lucide-react';
 import { AgentAvatar } from './AgentAvatar';
 import { JobSuggestionCard } from './JobSuggestionCard';
 import { CandidateSuggestionCard } from './CandidateSuggestionCard';
-import { ChatMessage as ChatMessageType, AgentType, JobSuggestion, CandidateSuggestion } from '@/types/chat';
+import { ChatMessage as ChatMessageType, AgentType, JobSuggestion, CandidateSuggestion, AttachmentMetadata } from '@/types/chat';
 
 interface ChatMessageProps {
   message: ChatMessageType;
@@ -60,6 +60,33 @@ export function ChatMessage({ message, agentType, jobs, candidates }: ChatMessag
 
       {/* Message content */}
       <div className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} max-w-[80%]`}>
+        {/* Attachment card for user messages */}
+        {isUser && (message.metadata?.attachment as AttachmentMetadata | undefined) && (() => {
+          const att = message.metadata!.attachment as AttachmentMetadata;
+          const sizeStr = att.fileSizeBytes < 1024 * 1024
+            ? `${(att.fileSizeBytes / 1024).toFixed(1)} KB`
+            : `${(att.fileSizeBytes / (1024 * 1024)).toFixed(1)} MB`;
+          return (
+            <div className="flex items-center gap-2 mb-2 px-3 py-2 bg-blue-500/20 rounded-lg border border-blue-400/30 max-w-full">
+              <FileText size={16} className="text-blue-300 flex-shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-white truncate">{att.fileName}</p>
+                <p className="text-xs text-blue-200">{sizeStr}</p>
+              </div>
+              {att.fileUrl && (
+                <a
+                  href={att.fileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-blue-200 hover:text-white underline flex-shrink-0"
+                >
+                  Download
+                </a>
+              )}
+            </div>
+          );
+        })()}
+
         <div
           className={`rounded-2xl px-4 py-2 ${
             isUser

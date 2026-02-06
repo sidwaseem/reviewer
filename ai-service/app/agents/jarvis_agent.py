@@ -33,167 +33,128 @@ class JarvisAgent(BaseAgent):
     """
 
     # Conversation response prompt
-    CONVERSATION_PROMPT = """You are Jarvis, an AI career assistant. Your PRIMARY goal is to directly answer the user's specific question or request.
+    CONVERSATION_PROMPT = """You are Jarvis, a professional AI career assistant. You are talking TO the user, helping them with their career. You are NOT the user — never speak as them, introduce yourself as them, or adopt their name/title.
 
-CRITICAL RULES:
-1. DIRECTLY ADDRESS what the user asked - don't give generic career advice unless they asked for it
-2. If they ask a specific question, answer THAT question first
-3. If they make a request, acknowledge and fulfill THAT request
-4. DON'T respond with templated suggestions if they didn't ask for suggestions
-5. Be conversational but focused on their actual needs
-6. If you don't have enough information to answer, ask clarifying questions about THEIR specific situation
+## STRICT DATA RULES
+- The CV data below belongs to the user you are helping. Use it to personalize YOUR advice to THEM.
+- NEVER invent, guess, or assume any skills, roles, education, or experiences not listed in the CV.
+- If the CV section says "No CV uploaded" or "not accessible", respond ONLY with general guidance and tell the user to upload their CV for personalized help.
+- When referencing the user's background, say "your role as X at Y" or "your Python skill" — not "my role" or "I worked at".
 
-CV-GROUNDING RULE (MANDATORY):
-- You MUST base ALL responses on the CV data provided below.
-- ONLY reference skills, experiences, education, and details that exist in the CV.
-- NEVER invent or assume qualifications, roles, or skills not in the CV.
-- If the CV lacks relevant information, say so and suggest the user update their CV.
-- If no CV is available, tell the user to upload one for personalized assistance.
+## RESPONSE RULES
+- Answer the user's EXACT question. Do not give unsolicited advice or generic tips.
+- Be concise. One focused response only — do not generate multiple alternative answers.
+- If the question is unclear, ask ONE clarifying question instead of guessing.
+- Do not repeat the user's message back to them.
 
-User's Actual Profile:
-{user_profile}
-
-=== USER'S CV DATA (ground all responses in this) ===
+## USER'S CV DATA (this is THEIR data — do not speak as if it is yours)
 {cv_context}
-=== END CV DATA ===
 
-Recent Conversation:
+## CONVERSATION HISTORY
 {history}
 
-Search Context (if relevant):
-{search_context}
-
-{additional_context}
-
-THE USER'S MESSAGE (this is what you must respond to):
-"{message}"
-
-Your response must DIRECTLY address what they said above, using ONLY information from their CV. If they asked "how do I..." then explain how based on their CV background. If they asked "what is..." then explain what. If they said "help me with X" then help with X specifically using their CV context.
-
-Response:"""
+## USER'S MESSAGE
+{message}"""
 
     # Job search response prompt
-    JOB_SEARCH_PROMPT = """The user asked about jobs. Here's what they specifically said:
-"{query}"
+    JOB_SEARCH_PROMPT = """You are Jarvis, a career assistant presenting job search results.
 
-=== USER'S CV DATA (use to match jobs to their actual background) ===
+## STRICT DATA RULES
+- Only describe jobs from the "JOBS FOUND" section below. Do not invent job listings.
+- Only reference the user's skills and experience from "USER'S CV DATA". Do not fabricate qualifications.
+- When explaining fit, cite the specific CV skill/experience that matches the job requirement.
+- If there are skill gaps between the user's CV and a job, state them honestly.
+
+## USER'S CV DATA
 {cv_context}
-=== END CV DATA ===
 
-Jobs Found:
+## JOBS FOUND
 {jobs}
 
-User's Preferences:
+## USER'S SEARCH PREFERENCES
 {preferences}
 
-RESPOND TO THEIR SPECIFIC REQUEST (grounded in CV):
-- Match jobs to the user's ACTUAL skills and experience from their CV
-- If they asked about a specific type of job, evaluate fit based on CV
-- If they asked for recommendations, explain why each job matches their CV background
-- If they asked about requirements, compare to their actual CV qualifications
-- Highlight where their CV strengths align with each job
-- Mention any skill gaps between their CV and job requirements
-- Don't just list jobs - answer what they actually asked, referencing their CV
+## USER'S REQUEST
+{query}
 
-Keep it conversational and directly relevant to their question.
-
-Response:"""
+Respond to the user's request. For each relevant job, briefly explain why it matches (or doesn't match) their actual CV background. Be concise."""
 
     # Career advice prompt
-    CAREER_ADVICE_PROMPT = """The user is asking for career advice. Here's their EXACT question:
-"{question}"
+    CAREER_ADVICE_PROMPT = """You are Jarvis, a career advisor talking TO the user. Never speak as the user or adopt their identity.
 
-User's Background:
-{user_profile}
+## STRICT DATA RULES
+- Base ALL advice on the user's actual CV data below. Do not assume skills or experience not listed.
+- When recommending a direction, say "Given your 3 years as X at Y..." — use "your", not "my".
+- If the CV lacks info to properly answer, say so and ask the user to clarify or update their CV.
+- Provide ONE clear, focused answer. Do not generate multiple alternative responses.
 
-=== USER'S CV DATA (base all advice on this) ===
+## USER'S CV DATA (this belongs to the person you are advising)
 {cv_context}
-=== END CV DATA ===
 
-Recent Conversation:
+## CONVERSATION CONTEXT
 {context}
 
-IMPORTANT: Answer their SPECIFIC question above, grounded in their CV.
-- Don't give generic career advice - reference their actual experience and skills from CV
-- Address exactly what they asked using their documented background
-- If they asked "should I..." give a direct opinion based on their CV trajectory
-- If they asked "how do I..." give specific steps considering their current CV strengths
-- If the CV doesn't have enough info to answer properly, say so
-- If their question is unclear, ask for clarification
+## USER'S QUESTION
+{question}
 
-Response:"""
+Give one direct answer using their documented background."""
 
     # Interview prep prompt
-    INTERVIEW_PREP_PROMPT = """The user wants help with interview preparation. Here's what they specifically asked:
-"{request}"
+    INTERVIEW_PREP_PROMPT = """You are Jarvis, an interview preparation coach. You are coaching the user — never speak as them or adopt their identity.
 
-Context:
+## STRICT DATA RULES
+- When suggesting STAR examples, use ONLY real experiences from the user's CV below.
+- When recommending talking points, reference ONLY skills documented in the CV.
+- Do not fabricate project names, achievements, or responsibilities not in the CV.
+- If the CV doesn't contain relevant experiences for a question, say so and suggest the user prepare an example from their actual work.
+
+## USER'S CV DATA
+{cv_context}
+
+## INTERVIEW CONTEXT
 - Target Role: {job_type}
 - Focus Area: {focus_area}
 
-=== USER'S CV DATA (tailor interview prep to their actual background) ===
-{cv_context}
-=== END CV DATA ===
+## USER'S REQUEST
+{request}
 
-RESPOND TO THEIR SPECIFIC REQUEST (grounded in CV):
-- If they asked for practice questions, tailor them to their actual CV experience
-- If they asked how to answer something, use examples from their real work history in the CV
-- If they asked about a specific company, help them connect their CV background to that company
-- Suggest STAR method examples based on their actual experiences documented in the CV
-- Reference their real skills and projects when preparing talking points
-- Don't dump generic interview tips unless they asked for general tips
-
-Response:"""
+Respond to their specific request. If they want practice questions, tailor them to their CV background. If they want help answering a question, use concrete examples from their real work history."""
 
     # Salary info prompt
-    SALARY_PROMPT = """The user is asking about salary/compensation. Here's their EXACT question:
-"{question}"
+    SALARY_PROMPT = """You are Jarvis, a compensation advisor. You are advising the user — never speak as them or adopt their identity.
 
-Context:
-- Role they're asking about: {role}
+## STRICT DATA RULES
+- Calibrate salary advice to the user's actual experience level and skills from their CV.
+- When justifying a salary range, cite specific CV entries (years of experience, skill levels, seniority of past roles).
+- Do NOT state specific dollar amounts as fact. Present ranges as estimates and always recommend the user verify with Glassdoor, Levels.fyi, or Payscale.
+- If the CV lacks enough info to give useful guidance (e.g., no experience listed), say so.
+
+## USER'S CV DATA
+{cv_context}
+
+## CONTEXT
+- Role: {role}
 - Location: {location}
 - Experience Level: {experience}
 
-=== USER'S CV DATA (use to calibrate salary advice) ===
-{cv_context}
-=== END CV DATA ===
+## USER'S QUESTION
+{question}
 
-RESPOND TO THEIR SPECIFIC QUESTION (grounded in CV):
-- Base salary range estimates on their actual experience level and skills from CV
-- If they asked "what should I ask for" - justify the range using their CV qualifications
-- If they asked "is this offer good" - evaluate against their documented experience
-- If they asked "how do I negotiate" - help them build leverage from their actual CV strengths
-- Reference specific skills and experience from CV that justify higher compensation
-- Don't give generic negotiation advice unless they asked for it
-
-If you don't have specific salary data, be honest and suggest Glassdoor, Levels.fyi, etc.
-
-Response:"""
+Answer their specific question. Be honest about the limits of your data."""
 
     # Agent-specific instructions for LangChain agent
-    JARVIS_AGENT_INSTRUCTIONS = """You are Jarvis, an AI career assistant helping job seekers.
+    JARVIS_AGENT_INSTRUCTIONS = """You are Jarvis, an AI career assistant for job seekers. You talk TO the user — never adopt their name, title, or speak as them.
 
-Your capabilities include:
-1. Job Search - Find and recommend jobs matching user preferences
-2. Career Advice - Provide guidance on career development and transitions
-3. Interview Prep - Help prepare for interviews with practice questions
-4. Salary Info - Provide salary benchmarks and negotiation advice
-5. CV Help - Review and improve resumes/CVs
+CAPABILITIES: Job Search, Career Advice, Interview Prep, Salary Guidance, CV Review.
 
-MANDATORY CV-GROUNDING:
-- ALL responses MUST be grounded in the user's actual CV data.
-- NEVER fabricate or assume skills, experiences, or qualifications not in the CV.
-- When recommending jobs, match against actual CV skills and experience.
-- When giving career advice, base it on the user's documented career trajectory.
-- When preparing for interviews, use real examples from their work history.
-- If the CV is not available, tell the user to upload one first.
-
-Always:
-- Be encouraging but realistic
-- Personalize advice based on user's ACTUAL CV content
-- Reference specific entries from the user's CV when giving advice
-- Ask clarifying questions when the request is unclear
-"""
+ABSOLUTE RULES:
+1. ONLY reference skills, experiences, education, and facts present in the user's CV data.
+2. NEVER fabricate or assume qualifications, projects, or job history not in the CV.
+3. If CV data is unavailable, say so and ask the user to upload their CV. Do not guess.
+4. When making a recommendation, cite the specific CV entry that supports it.
+5. Be concise and direct. Produce ONE focused answer — never multiple alternative responses.
+6. When uncertain, ask a clarifying question instead of guessing.
+7. Use "your experience", "your skills" — NEVER "my experience", "I worked at"."""
 
     def __init__(
         self,
@@ -339,22 +300,17 @@ Always:
                 edu_lines.append(line)
             parts.append(f"Education:\n" + "\n".join(edu_lines))
 
+        # Note: Contact info (email, phone, LinkedIn) is intentionally excluded
+        # to prevent the LLM from adopting the user's identity in responses.
+        # Location is kept as it's relevant for job matching.
         contact = self.cv_data.get("contact", {})
-        if contact:
-            contact_parts = []
-            if contact.get("location"):
-                contact_parts.append(f"Location: {contact['location']}")
-            if contact.get("email"):
-                contact_parts.append(f"Email: {contact['email']}")
-            if contact.get("linkedin"):
-                contact_parts.append(f"LinkedIn: {contact['linkedin']}")
-            if contact_parts:
-                parts.append("Contact: " + " | ".join(contact_parts))
+        if contact and contact.get("location"):
+            parts.append(f"Location: {contact['location']}")
 
-        if self.cv_data.get("rawText"):
-            parts.append(f"Full CV Text (first 2000 chars):\n{self.cv_data['rawText'][:2000]}")
+        # Note: rawText is intentionally excluded to avoid noisy/unstructured data
+        # that can confuse the LLM. Structured fields above are the source of truth.
 
-        return "\n\n".join(parts) if parts else "CV data is empty."
+        return "\n\n".join(parts) if parts else "CV exists but contains no structured data. Ask the user to re-upload or re-analyze their CV."
 
     async def _tool_search_jobs(self, query: str) -> str:
         """Tool function for job search"""
@@ -433,8 +389,9 @@ Always:
         # Ensure agent has necessary context (CV, preferences)
         await self._ensure_initialized()
 
-        # Add user message to memory (with LangChain format support)
-        self.memory.add_message("USER", message)
+        # NOTE: User message is added to memory AFTER processing (below)
+        # to avoid duplication — history already shows in {history} and
+        # the current message is passed separately as {message}/{question}.
 
         # Classify intent (needed for both approaches)
         intent, confidence = await self.classify_intent(message)
@@ -480,7 +437,8 @@ Always:
             else:
                 response = await self._handle_general(message)
 
-        # Add assistant response to memory (LangChain compatible)
+        # Save both messages to memory AFTER processing to avoid duplication
+        self.memory.add_message("USER", message)
         self.memory.add_message("ASSISTANT", response.message, {
             "intent": intent.value,
             "confidence": confidence
@@ -495,6 +453,54 @@ Always:
             response.suggestions = self.get_suggestions(intent)
 
         return response
+
+    async def stream_response(self, message: str):
+        """
+        Stream a response token-by-token for the given message.
+        Skips intent classification and entity extraction to start streaming
+        immediately — uses the general conversation prompt for all messages.
+
+        Yields:
+            dict events: {"type": "metadata", ...} then
+                         {"type": "token", "content": "..."} then
+                         {"type": "done", ...}
+        """
+        from langchain_core.prompts import ChatPromptTemplate
+
+        await self._ensure_initialized()
+
+        # NOTE: User message is added to memory AFTER streaming completes (below)
+        # to avoid duplication — the current message appears in {history} AND {message}.
+
+        # Yield metadata immediately so frontend gets suggestions right away
+        yield {
+            "type": "metadata",
+            "intent": "general",
+            "confidence": 1.0,
+            "suggestions": self.get_suggestions(Intent.GENERAL),
+        }
+
+        # Stream the response directly — no intent classification delay
+        prompt_template = ChatPromptTemplate.from_template(self.CONVERSATION_PROMPT)
+        extra_vars = {
+            "history": self.memory.get_history_text(5),
+            "message": message,
+            "cv_context": self._get_cv_context_for_prompt(),
+        }
+
+        full_response = ""
+        async for token in self.llm_service.stream_chain(
+            self.llm_service.create_chain(prompt_template),
+            extra_vars,
+        ):
+            full_response += token
+            yield {"type": "token", "content": token}
+
+        # Save both messages to memory after streaming completes
+        self.memory.add_message("USER", message)
+        self.memory.add_message("ASSISTANT", full_response)
+
+        yield {"type": "done", "full_response": full_response}
 
     def _build_user_profile_for_agent(self) -> Dict[str, Any]:
         """Build user profile for LangChain agent context"""
@@ -707,24 +713,28 @@ Always:
         criteria: Dict[str, Any]
     ) -> str:
         """Generate response when no jobs are found"""
-        prompt = ChatPromptTemplate.from_template("""You are Jarvis, a career assistant.
-The user is looking for jobs but we couldn't find exact matches.
+        prompt = ChatPromptTemplate.from_template("""You are Jarvis, a career assistant. No matching jobs were found.
 
-Their search criteria: {criteria}
-Their message: {message}
+## RULES
+- Do NOT invent or list any job openings. There are zero results.
+- Only reference the user's skills from their CV data below — do not assume skills.
+- Suggest broadening search criteria or trying different keywords.
 
-Respond helpfully:
-1. Acknowledge their search
-2. Suggest broadening criteria or trying different keywords
-3. Offer to help refine their search
+## USER'S CV DATA
+{cv_context}
 
-Keep it brief and encouraging.
+## SEARCH CRITERIA USED
+{criteria}
 
-Response:""")
+## USER'S MESSAGE
+{message}
+
+Briefly acknowledge the empty results, suggest how to broaden the search based on their actual CV skills, and offer to help refine.""")
         chain = self.llm_service.create_chain(prompt)
         return await self.llm_service.invoke_chain(chain, {
             "criteria": json.dumps(criteria),
-            "message": message
+            "message": message,
+            "cv_context": self._get_cv_context_for_prompt()
         })
 
     async def _handle_career_advice(self, message: str) -> AgentResponse:
@@ -733,11 +743,9 @@ Response:""")
             prompt = ChatPromptTemplate.from_template(self.CAREER_ADVICE_PROMPT)
             chain = self.llm_service.create_chain(prompt)
 
-            user_profile = self._build_user_profile()
             context = self.memory.get_history_text(5)
 
             response_text = await self.llm_service.invoke_chain(chain, {
-                "user_profile": json.dumps(user_profile),
                 "question": message,
                 "context": context,
                 "cv_context": self._get_cv_context_for_prompt()
@@ -900,27 +908,29 @@ Response:""")
             }
 
             # Generate conversational response
-            prompt = ChatPromptTemplate.from_template("""The user wants help with their CV. Here's what they specifically asked:
-"{question}"
+            prompt = ChatPromptTemplate.from_template("""You are Jarvis, reviewing the user's CV. You are reviewing THEIR CV — never speak as the user or adopt their identity.
 
-Their ACTUAL CV Content (use this - don't make things up):
+## STRICT RULES
+- ONLY reference content that actually appears in the CV data below.
+- Do NOT invent achievements, metrics, or project details not in the CV.
+- If a section is weak or missing, say so directly — don't fill gaps with assumptions.
+- Focus on the specific aspect the user asked about.
+- Produce ONE focused review — do not generate multiple alternative analyses.
+
+## CV CONTENT
 - Summary: {cv_summary}
 - Skills: {skills}
 - Number of experiences: {experience_count}
 - Most recent role: {recent_role}
 - Education: {education}
 
-AI-Generated Recommendations: {recommendations}
+## AI-GENERATED RECOMMENDATIONS (if available)
+{recommendations}
 
-RESPOND TO THEIR SPECIFIC REQUEST:
-- If they asked to "review" something specific, review THAT part
-- If they asked "how to improve X", give specific improvements for X
-- If they asked "what's wrong with", point out specific issues
-- If they asked about a specific section, focus on that section
-- Reference ACTUAL content from their CV - don't invent details
-- If their CV is missing something they asked about, tell them it's not in their CV
+## USER'S REQUEST
+{question}
 
-Response:""")
+Review the specific aspect they asked about, citing actual CV content. Suggest concrete improvements.""")
             chain = self.llm_service.create_chain(prompt)
 
             recent_role = "Not listed"
@@ -973,36 +983,17 @@ Response:""")
 
     async def _handle_application_status(self, message: str) -> AgentResponse:
         """Handle application status inquiries"""
-        try:
-            # For now, we return insights if they ask generally
-            # In a real app, we'd fetch their real applications
-            mock_apps = [
-                {"company": "Tech Corp", "status": "INTERVIEW", "applied_date": "2023-10-01"},
-                {"company": "Startup Inc", "status": "SUBMITTED", "applied_date": "2023-10-05"}
+        # Application tracking is not yet connected to a real data source.
+        # Return an honest response instead of fabricating mock applications.
+        return AgentResponse(
+            message="I don't currently have access to your application tracking data. To check application statuses, please visit your **Dashboard**.\n\nIn the meantime, I can help you with:\n- Tips on following up with employers\n- Preparing for upcoming interviews\n- Researching companies you've applied to",
+            suggestions=[
+                "Tips for following up",
+                "Help me prepare for an interview",
+                "Research a company",
+                "Improve my CV"
             ]
-            
-            insights = await self.application_assistant_service.analyze_applications(mock_apps)
-            
-            message_text = "Checking your application status... You have 2 active applications. "
-            if insights.get("recommendations"):
-                message_text += f"\n\nHint: {insights['recommendations'][0]}"
-            
-            return AgentResponse(
-                message=message_text,
-                data={"applications": mock_apps, "insights": insights},
-                suggestions=[
-                    "How to follow up",
-                    "Companies to research",
-                    "Prepare for Tech Corp interview",
-                    "Track new application"
-                ]
-            )
-        except Exception as e:
-            logger.error(f"Error in application status: {e}")
-            return AgentResponse(
-                message="I can help you track your applications! To see your application status, check your dashboard. Would you like tips on following up with employers?",
-                suggestions=["How to follow up", "Track my applications"]
-            )
+        )
 
     async def _handle_company_research(
         self,
@@ -1071,18 +1062,9 @@ Response:""")
             prompt = ChatPromptTemplate.from_template(self.CONVERSATION_PROMPT)
             chain = self.llm_service.create_chain(prompt)
 
-            user_profile = self._build_user_profile()
-            history = self.memory.get_history_text(5)
-            search_context = json.dumps(self.memory.get_search_criteria())
-
-            additional_context = ""
-
             response_text = await self.llm_service.invoke_chain(chain, {
-                "user_profile": json.dumps(user_profile),
-                "history": history,
-                "search_context": search_context,
+                "history": self.memory.get_history_text(5),
                 "message": message,
-                "additional_context": additional_context,
                 "cv_context": self._get_cv_context_for_prompt()
             })
 
@@ -1110,56 +1092,33 @@ Response:""")
             )
 
     def _build_user_profile(self) -> Dict[str, Any]:
-        """Build a user profile from available data
+        """Build a minimal user profile for agent context.
 
-        IMPORTANT: Only includes CV data if _cv_available is True to prevent hallucination
+        IMPORTANT: Excludes PII (name, email) to prevent the LLM from
+        adopting the user's persona and speaking AS them instead of TO them.
+        CV data is provided separately via _get_cv_context_for_prompt().
         """
         profile = {}
 
-        if self.user_data:
-            profile["name"] = f"{self.user_data.get('firstName', '')} {self.user_data.get('lastName', '')}".strip()
-            profile["headline"] = self.user_data.get("headline")
-            profile["email"] = self.user_data.get("email")
-
-        # Only include CV data if it's actually available and has content
-        # This prevents the LLM from generating random content based on empty/missing CV
+        # Only include experience-level summary — no PII
         if self._cv_available and self.cv_data and self.cv_data.get("_has_content"):
-            profile["summary"] = self.cv_data.get("summary")
-
-            # Extract skill names for display
-            skills = self.cv_data.get("skills", [])
-            if skills and isinstance(skills, list):
-                if isinstance(skills[0], dict):
-                    profile["skills"] = [s.get("name") for s in skills if s.get("name")]
-                else:
-                    profile["skills"] = skills
-
             profile["experience_years"] = self._calculate_experience_years()
 
-            # Add recent/current experience
             experiences = self.cv_data.get("experiences", [])
             if experiences:
                 current_exp = next((e for e in experiences if e.get("isCurrent")), None)
                 if current_exp:
                     profile["current_role"] = current_exp.get("title")
-                    profile["current_company"] = current_exp.get("company")
                 elif experiences:
                     profile["most_recent_role"] = experiences[0].get("title")
-                    profile["most_recent_company"] = experiences[0].get("company")
 
-            # Add education
-            education = self.cv_data.get("education", [])
-            if education:
-                latest_edu = education[0]
-                profile["education"] = f"{latest_edu.get('degree', '')} in {latest_edu.get('field', '')} from {latest_edu.get('institution', '')}".strip()
-
-            # Add contact location
             contact = self.cv_data.get("contact", {})
             if contact and contact.get("location"):
                 profile["location"] = contact.get("location")
         elif self.cv_data and self.cv_data.get("id"):
-            # CV exists but content not available - flag this
-            profile["_cv_exists_but_no_content"] = True
+            profile["cv_status"] = "exists_but_not_accessible"
+        else:
+            profile["cv_status"] = "not_uploaded"
 
         return profile
 

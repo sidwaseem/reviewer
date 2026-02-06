@@ -14,6 +14,7 @@ export default function ChatPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | undefined>();
   const [activeAgentType, setActiveAgentType] = useState<AgentType>('JARVIS');
+  const [chatInstanceKey, setChatInstanceKey] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -70,17 +71,20 @@ export default function ChatPage() {
     if (conversation) {
       setActiveConversationId(conversationId);
       setActiveAgentType(conversation.agentType);
+      setChatInstanceKey((prev) => prev + 1); // Force new ChatInterface instance
     }
   };
 
   const handleNewChat = (agentType: AgentType) => {
     setActiveConversationId(undefined);
     setActiveAgentType(agentType);
+    setChatInstanceKey((prev) => prev + 1); // Force new ChatInterface instance
   };
 
   const handleConversationCreated = (conversationId: string) => {
     setActiveConversationId(conversationId);
-    loadConversations(); // Refresh list
+    loadConversations(); // Refresh sidebar list
+    // Do NOT change chatInstanceKey — keeps the same ChatInterface alive so streaming isn't killed
   };
 
   const handleDeleteConversation = async (conversationId: string) => {
@@ -192,7 +196,7 @@ export default function ChatPage() {
         {/* Chat Interface */}
         <div className="flex-1 overflow-hidden">
           <ChatInterface
-            key={activeConversationId || `new-${activeAgentType}`}
+            key={chatInstanceKey}
             agentType={activeAgentType}
             userId={session.user.id}
             conversationId={activeConversationId}

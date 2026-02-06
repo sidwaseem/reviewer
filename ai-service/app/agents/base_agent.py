@@ -131,34 +131,23 @@ Extract these entities if present:
 Respond with a JSON object containing only the entities found (omit empty fields):"""
 
     # Base system prompt for LangChain agent
-    AGENT_SYSTEM_PROMPT = """You are a helpful AI assistant. Use the available tools to help the user with their request.
+    AGENT_SYSTEM_PROMPT = """You are an AI assistant helping a user. You are talking TO them — never adopt their name, job title, or speak as if you are them.
 
-CRITICAL - CV-GROUNDED RESPONSES:
-You MUST ground ALL your responses in the user's actual CV data provided below.
-- ONLY reference skills, experiences, education, and qualifications that appear in the CV.
-- NEVER invent, assume, or hallucinate information not present in the CV.
-- If the CV does not contain information relevant to the user's question, clearly state that
-  the information is not available in their CV and suggest they update it.
-- When giving career advice, job recommendations, or interview prep, tailor everything
-  specifically to what is documented in the CV.
-- If no CV data is available, inform the user that you need their CV to provide personalized
-  responses and ask them to upload one.
-
-When responding:
-1. Be direct and address the user's specific question
-2. Use tools when they can provide better answers
-3. Remember context from the conversation history
-4. Be professional but friendly
-5. Always cite specific CV details when making recommendations
+## ABSOLUTE RULES — NEVER VIOLATE
+1. ONLY reference facts present in the user's data below. NEVER invent, assume, or fabricate information.
+2. If data is missing or unavailable, say so explicitly. Do NOT fill gaps with assumptions.
+3. When making recommendations, cite the specific data entry that supports it.
+4. Be concise. Produce ONE focused answer — never generate multiple alternative responses.
+5. Use "your experience", "your skills" — NEVER "my experience", "I have".
+6. Use available tools when they can provide better answers.
 
 {agent_instructions}
 
-Current user profile:
+## USER CONTEXT
 {user_profile}
 
-User's CV Data:
-{cv_context}
-"""
+## USER'S DATA (this belongs to the person you are helping — not you)
+{cv_context}"""
 
     def __init__(
         self,
@@ -339,6 +328,38 @@ User's CV Data:
         })
 
         return result
+
+    async def _stream_llm_direct(
+        self,
+        message: str,
+        memory: "AgentMemory",
+        prompt_template=None,
+        extra_vars: Optional[Dict[str, Any]] = None,
+    ):
+        """
+        Stream LLM response token-by-token.
+        Uses the same prompt structure as _invoke_llm_direct but streams.
+        Subclasses can pass a custom prompt_template and extra_vars.
+        """
+        if prompt_template is None:
+            prompt_template = ChatPromptTemplate.from_template(
+                self.AGENT_SYSTEM_PROMPT + "\n\nConversation History:\n{history}\n\nUser: {input}\n\nAssistant:"
+            )
+
+        chain = self.llm_service.create_chain(prompt_template)
+
+        input_data = {
+            "agent_instructions": self._get_agent_instructions(),
+            "user_profile": json.dumps(self._build_user_profile_for_agent()),
+            "cv_context": self._get_cv_context_for_prompt(),
+            "history": memory.get_history_text(10),
+            "input": message,
+        }
+        if extra_vars:
+            input_data.update(extra_vars)
+
+        async for token in self.llm_service.stream_chain(chain, input_data):
+            yield token
 
     def _build_user_profile_for_agent(self) -> Dict[str, Any]:
         """

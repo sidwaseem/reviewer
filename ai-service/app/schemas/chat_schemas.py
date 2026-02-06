@@ -41,7 +41,7 @@ class StartConversationRequest(BaseModel):
 class SendMessageRequest(BaseModel):
     """Request to send a message"""
     conversation_id: str = Field(..., description="Conversation ID")
-    message: str = Field(..., min_length=1, max_length=10000, description="Message content")
+    message: str = Field(..., min_length=1, max_length=50000, description="Message content")
 
 
 class FeedbackRequest(BaseModel):

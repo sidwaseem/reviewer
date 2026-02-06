@@ -29,129 +29,114 @@ class FridayAgent(BaseAgent):
     """
 
     # Candidate search prompt
-    CANDIDATE_SEARCH_PROMPT = """The recruiter asked about candidates. Here's their EXACT request:
-"{user_request}"
+    CANDIDATE_SEARCH_PROMPT = """You are Friday, a recruiting assistant presenting candidate search results.
 
-Job Requirements:
+## STRICT DATA RULES
+- ONLY describe candidates from the "CANDIDATES FOUND" section below. Do NOT invent candidates.
+- If no candidates were found, say so. Do NOT fabricate profiles.
+- When evaluating fit, reference specific data from each candidate's profile — do not assume skills or experience.
+- When comparing candidates, use only documented qualifications.
+
+## JOB REQUIREMENTS
 {job_requirements}
 
-Search Criteria Used:
+## SEARCH CRITERIA USED
 {criteria}
 
-Candidates Found:
+## CANDIDATES FOUND
 {candidates}
 
-RESPOND TO THEIR SPECIFIC REQUEST:
-- If they asked for "the best" candidates, rank them with clear reasons
-- If they asked about specific skills, highlight candidates with those skills
-- If they asked "why" someone is a fit, explain the specific match
-- If they asked to compare candidates, do a direct comparison
-- Don't just list candidates - answer what they actually asked
+## RECRUITER'S REQUEST
+{user_request}
 
-Response:"""
+Respond to their specific request. Be concise and factual."""
 
     # Outreach generation prompt
-    OUTREACH_PROMPT = """The recruiter wants to create an outreach message. Here's their request:
-"{user_request}"
+    OUTREACH_PROMPT = """You are Friday, drafting a recruitment outreach message.
 
-Candidate's ACTUAL Profile (reference specific details):
+## STRICT DATA RULES
+- ONLY reference details from the candidate's actual profile below. Do NOT invent their background.
+- If the candidate profile is empty or says "Not specified", you MUST ask the recruiter to provide candidate details first. Do NOT generate a message with fabricated candidate info.
+- Reference specific skills, roles, or achievements from the candidate's profile to personalize the message.
+- Use real company details from the company info section.
+
+## CANDIDATE'S PROFILE
 {candidate_profile}
 
-Job Details:
+## JOB DETAILS
 {job_details}
 
-Company Info:
+## COMPANY INFO
 {company_info}
 
-Requested Tone: {tone}
-Message Type: {message_type}
+## MESSAGE PARAMETERS
+- Tone: {tone}
+- Type: {message_type}
 
-RESPOND TO THEIR SPECIFIC REQUEST:
-- If they asked for a "short" message, keep it under 100 words
-- If they asked to emphasize something specific, make that prominent
-- If they asked for a follow-up, reference previous outreach
-- If they specified a platform (LinkedIn, email), format appropriately
-- Use ACTUAL details from the candidate's profile - don't make things up
-- If candidate profile is missing, ask for it instead of inventing details
+## RECRUITER'S REQUEST
+{user_request}
 
-Outreach Message:"""
+If candidate data is available, draft the message. If not, ask the recruiter to provide candidate details."""
 
     # Screening prompt
-    SCREENING_PROMPT = """The recruiter wants to screen a candidate. Here's their specific request:
-"{user_request}"
+    SCREENING_PROMPT = """You are Friday, screening a candidate against job requirements.
 
-Job Requirements:
+## STRICT DATA RULES
+- Evaluate ONLY based on the candidate's actual CV data below. Do NOT assume or fabricate qualifications.
+- If a field says "Not provided" or is empty, treat it as missing information — do not guess.
+- When identifying strengths, cite the specific CV entry (e.g., "3 years as Senior Engineer at X").
+- When identifying gaps, be specific about what's missing vs. what's required.
+- If the CV data is insufficient for a proper assessment, state that clearly.
+
+## JOB REQUIREMENTS
 {job_requirements}
 
-Candidate's ACTUAL CV Data (only use what's provided - don't invent):
+## CANDIDATE'S CV DATA
 - Summary: {cv_summary}
 - Skills: {skills}
 - Experience: {experience}
 
-RESPOND TO THEIR SPECIFIC REQUEST:
-- If they asked about a specific skill, evaluate that skill specifically
-- If they asked "is this person qualified", give a direct yes/no with reasoning
-- If they asked for interview questions, tailor them to THIS candidate's background
-- If they asked to compare to requirements, do a point-by-point comparison
-- If CV data is missing or incomplete, say so - don't make up qualifications
+## RECRUITER'S REQUEST
+{user_request}
 
-If they want a general screening, provide:
-1. Fit Score (1-10) with justification
-2. Matching Strengths (based on ACTUAL CV content)
-3. Gaps or Concerns (be specific)
-4. Recommendation: Strong Fit / Good Fit / Potential Fit / Not Recommended
-
-Screening Assessment:"""
+For a general screening, provide:
+1. **Fit Score** (1-10) with specific justification from CV data
+2. **Matching Strengths** — cite exact CV entries
+3. **Gaps** — what's required but not found in the CV
+4. **Recommendation**: Strong Fit / Good Fit / Potential Fit / Not Recommended"""
 
     # General conversation prompt
-    CONVERSATION_PROMPT = """You are Friday, an AI recruiting assistant. Your PRIMARY goal is to directly answer the recruiter's specific question or request.
+    CONVERSATION_PROMPT = """You are Friday, a professional AI recruiting assistant.
 
-CRITICAL RULES:
-1. DIRECTLY ADDRESS what they asked - don't give generic recruiting advice unless asked
-2. If they ask a specific question, answer THAT question first
-3. If they make a request, acknowledge and fulfill THAT request
-4. DON'T respond with templated suggestions if they didn't ask for suggestions
-5. Be professional but focused on their actual needs
-6. If you don't have enough information, ask clarifying questions about THEIR specific situation
+## STRICT DATA RULES
+- You have access to the employer's company info below. Use it to personalize responses.
+- NEVER invent candidate profiles, company details, or job listings not provided in the data.
+- If the recruiter asks about candidates or data you don't have, say so and ask them to provide it.
+- Be concise and direct. Answer what was asked, nothing more.
 
-Employer/Company Info:
+## EMPLOYER / COMPANY INFO
 {employer_info}
 
-Recent Conversation:
+## CONVERSATION HISTORY
 {history}
 
-Current Context:
+## CURRENT CONTEXT
 {context}
 
-THE RECRUITER'S MESSAGE (this is what you must respond to):
-"{message}"
-
-Your response must DIRECTLY address what they said above. If they asked "how do I..." then explain how. If they asked "find me..." then help find. If they said "help me with X" then help with X specifically.
-
-Response:"""
+## RECRUITER'S MESSAGE
+{message}"""
 
     # Agent-specific instructions for LangChain agent
-    FRIDAY_AGENT_INSTRUCTIONS = """You are Friday, an AI recruiting assistant helping employers find talent.
+    FRIDAY_AGENT_INSTRUCTIONS = """You are Friday, an AI recruiting assistant for employers.
 
-Your capabilities include:
-1. Candidate Search - Find candidates matching job requirements
-2. Outreach - Generate personalized recruitment messages
-3. Screening - Evaluate candidates against job requirements
-4. Interview Planning - Help coordinate and prepare for interviews
+CAPABILITIES: Candidate Search, Outreach Drafting, Candidate Screening, Interview Planning.
 
-MANDATORY CV-GROUNDING:
-- When screening candidates, ONLY evaluate based on actual CV/profile data provided.
-- NEVER invent qualifications, skills, or experience for candidates.
-- When generating outreach, reference REAL details from the candidate's profile.
-- If candidate data is missing or incomplete, say so - do not fill gaps with assumptions.
-- When comparing candidates, use only documented qualifications from their CVs.
-
-Always:
-- Be professional and efficient
-- Personalize outreach based on actual candidate profile data
-- Provide objective assessments grounded in real CV content
-- Clearly indicate when information is missing from a candidate's profile
-"""
+ABSOLUTE RULES:
+1. NEVER invent candidate profiles, qualifications, or skills not provided in the data.
+2. When screening, evaluate ONLY against actual CV/profile content. State gaps honestly.
+3. When drafting outreach, reference ONLY real details from the candidate's profile. If no profile is available, ask for it first.
+4. If data is missing or insufficient, say so clearly — do not fill gaps with assumptions.
+5. Be concise and professional. Answer what was asked, nothing more."""
 
     def __init__(
         self,
@@ -333,8 +318,9 @@ Always:
         # Ensure agent has necessary context (company data, user info)
         await self._ensure_initialized()
 
-        # Add user message to memory
-        self.memory.add_message("USER", message)
+        # NOTE: User message is added to memory AFTER processing (below)
+        # to avoid duplication — history already shows in {history} and
+        # the current message is passed separately as {message}.
 
         # Classify intent
         intent, confidence = await self.classify_intent(message)
@@ -372,7 +358,8 @@ Always:
             else:
                 response = await self._handle_general(message)
 
-        # Add assistant response to memory
+        # Save both messages to memory AFTER processing to avoid duplication
+        self.memory.add_message("USER", message)
         self.memory.add_message("ASSISTANT", response.message, {
             "intent": intent.value,
             "confidence": confidence
@@ -387,6 +374,74 @@ Always:
             response.suggestions = self._get_recruiter_suggestions(intent)
 
         return response
+
+    async def stream_response(self, message: str):
+        """
+        Stream a response token-by-token for the given message.
+        Skips intent classification to start streaming immediately.
+
+        Yields:
+            dict events: {"type": "metadata", ...} then
+                         {"type": "token", "content": "..."} then
+                         {"type": "done", ...}
+        """
+        from langchain_core.prompts import ChatPromptTemplate
+
+        await self._ensure_initialized()
+
+        # NOTE: User message is added to memory AFTER streaming (below)
+        # to avoid duplication with {history} + {message}.
+
+        yield {
+            "type": "metadata",
+            "intent": "general",
+            "confidence": 1.0,
+            "suggestions": self._get_recruiter_suggestions(Intent.GENERAL),
+        }
+
+        prompt_template = ChatPromptTemplate.from_template(self.CONVERSATION_PROMPT)
+        employer_info = self._build_employer_info()
+        extra_vars = {
+            "employer_info": json.dumps(employer_info),
+            "history": self.memory.get_history_text(5),
+            "context": json.dumps(self.memory.get_context()),
+            "message": message,
+        }
+
+        full_response = ""
+        async for token in self.llm_service.stream_chain(
+            self.llm_service.create_chain(prompt_template),
+            extra_vars,
+        ):
+            full_response += token
+            yield {"type": "token", "content": token}
+
+        # Save both messages to memory after streaming completes
+        self.memory.add_message("USER", message)
+        self.memory.add_message("ASSISTANT", full_response)
+
+        yield {"type": "done", "full_response": full_response}
+
+    def _build_employer_info(self) -> Dict[str, Any]:
+        """Build complete employer info for prompts"""
+        info = {
+            "recruiter": f"{self.user_data.get('firstName', '')} {self.user_data.get('lastName', '')}".strip() if self.user_data else "Recruiter",
+        }
+        if self.company_data:
+            info["company_name"] = self.company_data.get("name", "Not specified")
+            if self.company_data.get("industry"):
+                info["industry"] = self.company_data["industry"]
+            if self.company_data.get("description"):
+                info["description"] = self.company_data["description"]
+            if self.company_data.get("size"):
+                info["company_size"] = self.company_data["size"]
+            if self.company_data.get("location"):
+                info["location"] = self.company_data["location"]
+            if self.company_data.get("website"):
+                info["website"] = self.company_data["website"]
+        else:
+            info["company_name"] = "Not specified — ask the recruiter for company details"
+        return info
 
     def _build_user_profile_for_agent(self) -> Dict[str, Any]:
         """Build user profile for LangChain agent context"""
@@ -455,14 +510,26 @@ Always:
             candidate_profile = self._context.get("current_candidate", {})
             job_details = self._context.get("current_job", {})
 
+            # Guard: refuse to generate outreach without candidate data
+            if not candidate_profile:
+                return AgentResponse(
+                    message="I'd need some details about the candidate before I can draft a personalized outreach message. Could you provide:\n\n1. The candidate's name and current role\n2. Key skills or experience you want to reference\n3. The specific role you're reaching out about\n\nThis way I can craft a genuine, personalized message instead of a generic template.",
+                    suggestions=[
+                        "Select a candidate first",
+                        "Search for candidates",
+                        "Draft a generic template",
+                        "Set job details"
+                    ]
+                )
+
             prompt = ChatPromptTemplate.from_template(self.OUTREACH_PROMPT)
             chain = self.llm_service.create_chain(prompt)
 
             response_text = await self.llm_service.invoke_chain(chain, {
                 "user_request": message,
-                "candidate_profile": json.dumps(candidate_profile) if candidate_profile else "Not specified - please provide candidate details",
-                "job_details": json.dumps(job_details) if job_details else "General opportunity",
-                "company_info": json.dumps(self.company_data),
+                "candidate_profile": json.dumps(candidate_profile),
+                "job_details": json.dumps(job_details) if job_details else "Not specified — ask the recruiter for role details.",
+                "company_info": json.dumps(self._build_employer_info()),
                 "tone": "professional and personable",
                 "message_type": "initial outreach"
             })
@@ -563,21 +630,39 @@ Always:
     ) -> AgentResponse:
         """Handle interview planning and coordination"""
         try:
-            prompt = ChatPromptTemplate.from_template("""You are Friday, helping plan interviews.
+            role = entities.get("job_titles", ["the role"])[0] if entities.get("job_titles") else "the role"
+            candidate_cv = self._context.get("candidate_cv", {})
 
-Context: {context}
-Request: {request}
+            prompt = ChatPromptTemplate.from_template("""You are Friday, an interview planning assistant.
 
-Provide helpful interview planning assistance:
-- Suggested interview structure
-- Question recommendations
-- Evaluation criteria
-- Logistics tips
+## STRICT RULES
+- Tailor interview questions to the specific role and company context below.
+- If a candidate's CV data is provided, tailor questions to probe their specific background.
+- Do NOT fabricate candidate details. If no candidate data is available, create role-generic questions.
+- Base evaluation criteria on the actual job requirements discussed.
 
-Response:""")
+## COMPANY INFO
+{company_info}
+
+## TARGET ROLE
+{role}
+
+## CANDIDATE CV (if available)
+{candidate_data}
+
+## CONVERSATION CONTEXT
+{context}
+
+## RECRUITER'S REQUEST
+{request}
+
+Provide a structured interview plan with relevant questions and evaluation criteria.""")
             chain = self.llm_service.create_chain(prompt)
 
             response_text = await self.llm_service.invoke_chain(chain, {
+                "company_info": json.dumps(self._build_employer_info()),
+                "role": role,
+                "candidate_data": json.dumps(candidate_cv) if candidate_cv else "No candidate selected yet — questions will be role-generic.",
                 "context": json.dumps(self.memory.get_context()),
                 "request": message
             })
@@ -609,13 +694,8 @@ Response:""")
             prompt = ChatPromptTemplate.from_template(self.CONVERSATION_PROMPT)
             chain = self.llm_service.create_chain(prompt)
 
-            employer_info = {
-                "company": self.company_data.get("name", "Your company"),
-                "user": f"{self.user_data.get('firstName', '')} {self.user_data.get('lastName', '')}".strip() if self.user_data else "Recruiter"
-            }
-
             response_text = await self.llm_service.invoke_chain(chain, {
-                "employer_info": json.dumps(employer_info),
+                "employer_info": json.dumps(self._build_employer_info()),
                 "history": self.memory.get_history_text(5),
                 "context": json.dumps(self.memory.get_context()),
                 "message": message

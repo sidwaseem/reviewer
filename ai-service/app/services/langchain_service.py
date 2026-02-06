@@ -753,6 +753,59 @@ class LangChainService:
 
         return response
 
+    async def stream_chain(self, chain, input_data: dict, timeout: int = DEFAULT_LLM_TIMEOUT) -> AsyncGenerator[str, None]:
+        """
+        Stream a chain response token-by-token using LangChain's astream.
+        Works with any LLM provider (OpenAI, Gemini, OpenRouter, Local).
+        Falls back to non-streaming invoke if streaming is not supported.
+
+        Yields:
+            str tokens as they are generated
+        """
+        try:
+            # MockLLM doesn't support streaming — invoke and yield whole response
+            if isinstance(self.llm, MockLLM):
+                result = await self.invoke_chain(chain, input_data, timeout)
+                # Simulate token-by-token for MockLLM so frontend sees streaming
+                words = result.split(' ')
+                for i, word in enumerate(words):
+                    yield word + (' ' if i < len(words) - 1 else '')
+                return
+
+            # Use LangChain's astream for real token-by-token streaming.
+            # astream on a (prompt | llm) chain yields AIMessageChunk objects.
+            got_content = False
+            async for chunk in chain.astream(input_data):
+                content = ""
+                if hasattr(chunk, 'content'):
+                    c = chunk.content
+                    if isinstance(c, list):
+                        content = "".join([str(item) for item in c])
+                    elif c:
+                        content = str(c)
+                elif isinstance(chunk, str):
+                    content = chunk
+
+                if content:
+                    got_content = True
+                    yield content
+
+            # If astream produced nothing, fallback to non-streaming
+            if not got_content:
+                logger.warning("stream_chain: astream yielded no content, falling back to invoke")
+                result = await self.invoke_chain(chain, input_data, timeout)
+                yield result
+
+        except Exception as e:
+            logger.error(f"Error in stream_chain: {e}")
+            # Fallback: invoke non-streaming and yield the full result
+            try:
+                result = await self.invoke_chain(chain, input_data, timeout)
+                yield result
+            except Exception as fallback_err:
+                logger.error(f"Stream fallback also failed: {fallback_err}")
+                yield "I'm sorry, I encountered an error processing your request. Please try again."
+
     async def invoke_chain_safe(self, chain, input_data: dict, timeout: int = DEFAULT_LLM_TIMEOUT, default: str = "") -> str:
         """
         Safely invoke a chain - returns default value on error instead of raising.

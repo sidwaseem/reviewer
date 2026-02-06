@@ -6,6 +6,7 @@ import { AgentAvatar } from './AgentAvatar';
 import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
 import { QuickActions } from './QuickActions';
+import { ChatAttachment } from './ChatInput';
 import {
   AgentType,
   ChatMessage as ChatMessageType,
@@ -36,6 +37,7 @@ export function ChatInterface({
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ChatMessageType[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [jobs, setJobs] = useState<JobSuggestion[]>([]);
@@ -43,6 +45,7 @@ export function ChatInterface({
   const [isMinimized, setIsMinimized] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const streamingConvRef = useRef<string | null>(null);
   const AI_SERVICE_URL = process.env.NEXT_PUBLIC_AI_SERVICE_URL || 'http://localhost:8000';
 
   // Scroll to bottom on new messages
@@ -54,9 +57,9 @@ export function ChatInterface({
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
-  // Load existing conversation or start new one
+  // Load existing conversation — skip if sendMessage just created it (streaming in progress)
   useEffect(() => {
-    if (initialConversationId) {
+    if (initialConversationId && initialConversationId !== streamingConvRef.current) {
       loadConversation(initialConversationId);
     }
   }, [initialConversationId]);
@@ -176,91 +179,190 @@ export function ChatInterface({
     }
   };
 
-  const sendMessage = async (message: string) => {
-    if (!message.trim()) return;
+  const consumeStream = async (
+    response: Response,
+    streamingMsgId: string,
+    conversationId: string
+  ) => {
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('No response stream');
 
-    // If no conversation, start one with this message
-    if (!conversation) {
-      await startConversation(message);
-      return;
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || !trimmed.startsWith('data: ')) continue;
+
+        const payload = trimmed.slice(6);
+        if (payload === '[DONE]') return;
+
+        try {
+          const event = JSON.parse(payload);
+
+          if (event.type === 'token') {
+            setIsStreaming(true);
+            setIsLoading(false);
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === streamingMsgId
+                  ? { ...m, content: m.content + event.content }
+                  : m
+              )
+            );
+          } else if (event.type === 'metadata') {
+            if (event.suggestions) setSuggestions(event.suggestions);
+          } else if (event.type === 'done') {
+            if (event.message_id) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === streamingMsgId
+                    ? { ...m, id: event.message_id }
+                    : m
+                )
+              );
+            }
+            if (event.suggestions) setSuggestions(event.suggestions);
+          } else if (event.type === 'error') {
+            setError(event.message || 'Stream error');
+          }
+        } catch {
+          // skip unparseable
+        }
+      }
+    }
+  };
+
+  const sendMessage = async (message: string, attachment?: ChatAttachment) => {
+    if (!message.trim() && !attachment) return;
+
+    // If no conversation exists, create one first (no initial_message so it's instant)
+    let activeConv = conversation;
+    if (!activeConv) {
+      try {
+        setIsLoading(true);
+        setError(null);
+
+        const startRes = await fetch(
+          `${AI_SERVICE_URL}/api/chat/start?user_id=${userId}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ agent_type: agentType }),
+          }
+        );
+        if (!startRes.ok) throw new Error('Failed to start conversation');
+
+        const startData = await startRes.json();
+        const convId = startData.conversation_id || startData.conversationId;
+
+        activeConv = {
+          id: convId,
+          userId,
+          agentType: (startData.agent_type || startData.agentType) as AgentType,
+          title: startData.title,
+          status: startData.status as any,
+          messageCount: 0,
+          lastMessageAt: startData.created_at || startData.createdAt,
+          createdAt: startData.created_at || startData.createdAt,
+        };
+        streamingConvRef.current = convId;
+        setConversation(activeConv);
+        // NOTE: onConversationCreated is deferred to AFTER streaming completes
+        // Calling it here would change the parent's key prop, unmounting this component mid-stream
+      } catch (err) {
+        streamingConvRef.current = null;
+        setError(err instanceof Error ? err.message : 'Failed to start conversation');
+        setIsLoading(false);
+        return;
+      }
     }
 
     try {
       setIsLoading(true);
+      setIsStreaming(false);
       setError(null);
 
-      // Optimistically add user message
+      // Add user message immediately (show original message in UI)
+      const displayMessage = message || (attachment ? `Attached: ${attachment.metadata.fileName}` : '');
       const userMessage: ChatMessageType = {
         id: `user-${Date.now()}`,
-        conversationId: conversation.id,
+        conversationId: activeConv.id,
         role: 'USER',
-        content: message,
+        content: displayMessage,
+        metadata: attachment ? { attachment: attachment.metadata } : undefined,
         createdAt: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, userMessage]);
       setSuggestions([]);
 
+      // Build the message to send to the API (with attachment text prepended)
+      let apiMessage = message;
+      if (attachment) {
+        const parts = [
+          `[User attached: ${attachment.metadata.fileName}]`,
+          '=== ATTACHED DOCUMENT ===',
+          attachment.extractedText,
+          '=== END DOCUMENT ===',
+        ];
+        if (message) {
+          parts.push(`User's message: ${message}`);
+        }
+        apiMessage = parts.join('\n');
+      }
+
+      // Placeholder for streamed assistant response
+      const streamingMsgId = `assistant-${Date.now()}`;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: streamingMsgId,
+          conversationId: activeConv!.id,
+          role: 'ASSISTANT' as const,
+          content: '',
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+
       const response = await fetch(
-        `${AI_SERVICE_URL}/api/chat/message?user_id=${userId}`,
+        `${AI_SERVICE_URL}/api/chat/message/stream?user_id=${userId}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            conversation_id: conversation.id,
-            message,
+            conversation_id: activeConv.id,
+            message: apiMessage,
           }),
         }
       );
 
       if (!response.ok) throw new Error('Failed to send message');
 
-      const data = await response.json();
+      await consumeStream(response, streamingMsgId, activeConv.id);
 
-      // Map snake_case API response to camelCase
-      const messageId = data.message_id || data.messageId;
-      const conversationIdVal = data.conversation_id || data.conversationId;
-      const createdAtVal = data.created_at || data.createdAt;
-
-      // Add assistant response
-      const assistantMessage: ChatMessageType = {
-        id: messageId,
-        conversationId: conversationIdVal,
-        role: 'ASSISTANT',
-        content: data.response,
-        metadata: data.metadata,
-        createdAt: createdAtVal,
-      };
-      setMessages((prev) => [...prev, assistantMessage]);
-
-      // Update suggestions and data - map snake_case to camelCase for jobs and candidates
-      setSuggestions(data.suggestions || []);
-      const mappedJobs = (data.jobs || []).map((j: any) => ({
-        id: j.id,
-        title: j.title,
-        company: j.company,
-        location: j.location,
-        salaryRange: j.salary_range || j.salaryRange,
-        isRemote: j.is_remote ?? j.isRemote ?? false,
-        matchScore: j.match_score || j.matchScore,
-        matchReasons: j.match_reasons || j.matchReasons,
-      }));
-      const mappedCandidates = (data.candidates || []).map((c: any) => ({
-        id: c.id,
-        name: c.name,
-        title: c.title,
-        skills: c.skills,
-        experienceYears: c.experience_years || c.experienceYears,
-        matchScore: c.match_score || c.matchScore,
-        matchReasons: c.match_reasons || c.matchReasons,
-      }));
-      setJobs(mappedJobs);
-      setCandidates(mappedCandidates);
+      setJobs([]);
+      setCandidates([]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send message');
-      // Remove optimistic message on error
-      setMessages((prev) => prev.slice(0, -1));
+      setMessages((prev) => prev.slice(0, -2));
     } finally {
       setIsLoading(false);
+      setIsStreaming(false);
+      // Notify parent AFTER streaming completes so it doesn't remount us mid-stream
+      if (streamingConvRef.current) {
+        onConversationCreated?.(streamingConvRef.current);
+      }
+      // Don't reset streamingConvRef — the useEffect guard needs it to skip
+      // loadConversation when the parent passes back the new conversationId prop.
+      // It resets naturally on component remount (explicit navigation).
     }
   };
 
@@ -372,7 +474,7 @@ export function ChatInterface({
               />
             ))}
 
-            {isLoading && (
+            {isLoading && messages.length > 0 && messages[messages.length - 1].role === 'USER' && (
               <div className="flex gap-3 mb-4">
                 <AgentAvatar agentType={agentType} size="md" />
                 <div className="bg-gray-100 dark:bg-gray-800 rounded-2xl rounded-tl-sm px-4 py-3">
@@ -393,7 +495,7 @@ export function ChatInterface({
       {/* Input Area */}
       <ChatInput
         onSend={sendMessage}
-        isLoading={isLoading}
+        isLoading={isLoading || isStreaming}
         suggestions={suggestions}
         placeholder={
           agentType === 'JARVIS'
