@@ -204,7 +204,7 @@ The system includes two AI-powered conversational agents built with LangChain's 
 | **Memory** | LangChain Memory, SQLChatMessageHistory, Custom AgentMemory |
 | **Database** | PostgreSQL/MySQL, SQLAlchemy, Alembic |
 | **Document Processing** | PyPDF2, python-docx |
-| **Vector Search** | FAISS |
+| **Vector Search** | FAISS (Facebook AI Similarity Search) |
 | **Validation** | Pydantic v2 |
 | **Environment** | python-dotenv |
 
@@ -301,7 +301,7 @@ sequenceDiagram
 - Extract education details
 - Categorize skills (technical, soft, certifications)
 
-### 2. ATS Scoring
+### 2. ATS (Applicant Tracking System) score
 - Keyword density analysis
 - Format and structure evaluation
 - Section completeness check

@@ -52,6 +52,7 @@ class Intent(str, Enum):
     SCREENING = "screening"  # For Friday
     COMPANY_RESEARCH = "company_research"
     NEGOTIATION_PRACTICE = "negotiation_practice"
+    AUDIO_INTERVIEW = "audio_interview"
     GENERAL = "general"
 
 
@@ -98,6 +99,7 @@ Categories:
 - screening: (Recruiter) Evaluating candidates, "is this person qualified", candidate assessment
 - company_research: Questions about specific companies, company culture, "tell me about X company"
 - negotiation_practice: Practice negotiations, role-play offers, "help me negotiate"
+- audio_interview: Audio/voice interview mode, conducting a live interview, voice assessment
 - general: Greetings, thanks, unclear requests, off-topic
 
 Recent context: {context}

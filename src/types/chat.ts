@@ -7,6 +7,29 @@ export type AgentType = 'JARVIS' | 'FRIDAY';
 export type MessageRole = 'USER' | 'ASSISTANT' | 'SYSTEM';
 export type ConversationStatus = 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
 
+// Audio types
+export type ChatMode = 'text' | 'audio';
+export type AudioProvider = 'openai' | 'browser';
+
+export interface AudioState {
+  isListening: boolean;
+  isSpeaking: boolean;
+  isProcessing: boolean;
+  isPlayingResponse: boolean;
+}
+
+export interface InterviewEvaluation {
+  technical_score: number;
+  communication_score: number;
+  authenticity_score: number;
+  overall_score: number;
+  recommendation: string;
+  strengths: string[];
+  areas_for_improvement: string[];
+  key_moments: string[];
+  summary: string;
+}
+
 // Message interface
 export interface ChatMessage {
   id: string;

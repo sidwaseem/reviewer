@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.routes import cv, jobs, chat, features
+from app.api.routes import cv, jobs, chat, features, audio
 from app.db import Base, engine
 from contextlib import asynccontextmanager
 import logging
@@ -67,7 +67,8 @@ async def health_check():
             "Mock Interviews with AI Feedback",
             "Salary Negotiation Practice",
             "Cover Letter Generation",
-            "Application Assistance"
+            "Application Assistance",
+            "Audio Conversations (Voice Chat)"
         ]
     }
 
@@ -76,3 +77,4 @@ app.include_router(cv.router, prefix="/api/cv", tags=["CV Analysis"])
 app.include_router(jobs.router, prefix="/api/jobs", tags=["Job Management"])
 app.include_router(chat.router, prefix="/api/chat", tags=["AI Chat (Jarvis & Friday)"])
 app.include_router(features.router, prefix="/api/features", tags=["Advanced Features (Phase 4 & 5)"])
+app.include_router(audio.router, prefix="/api/chat/audio", tags=["Audio Chat"])

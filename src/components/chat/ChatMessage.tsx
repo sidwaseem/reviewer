@@ -1,7 +1,7 @@
 'use client';
 
 import { formatDistanceToNow } from 'date-fns';
-import { User, FileText } from 'lucide-react';
+import { User, FileText, Mic } from 'lucide-react';
 import { AgentAvatar } from './AgentAvatar';
 import { JobSuggestionCard } from './JobSuggestionCard';
 import { CandidateSuggestionCard } from './CandidateSuggestionCard';
@@ -97,8 +97,11 @@ export function ChatMessage({ message, agentType, jobs, candidates }: ChatMessag
           <p className="whitespace-pre-wrap">{message.content}</p>
         </div>
 
-        {/* Timestamp */}
-        <span className="text-xs text-gray-500 mt-1">
+        {/* Timestamp + audio indicator */}
+        <span className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+          {message.metadata?.input_mode === 'audio' && (
+            <Mic size={10} className="text-gray-400" />
+          )}
           {formatTimestamp(message.createdAt)}
         </span>
 
