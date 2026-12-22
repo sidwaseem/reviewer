@@ -1,0 +1,14 @@
+<VirtualHost *:9000>
+    ServerName localhost
+    DocumentRoot "C:/xampp/htdocs/my-project/admin"
+
+    <Directory "C:/xampp/htdocs/my-project/admin">
+        Options Indexes FollowSymLinks
+        AllowOverride All
+        Require all granted
+        DirectoryIndex index.html index.php
+    </Directory>
+
+    ErrorLog "logs/admin-9000-error.log"
+    CustomLog "logs/admin-9000-access.log" combined
+</VirtualHost>

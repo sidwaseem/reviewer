@@ -845,6 +845,64 @@ model AuditLog {
 }
 
 // =============================================================================
+// OPERATIONAL EVENT MODEL - Production observability and reporting
+// =============================================================================
+
+/// OperationalEvent tracks runtime incidents, guardrail blocks, and successful operations.
+model OperationalEvent {
+  id              String        @id @default(cuid())
+  level           String        @default("INFO")
+  category        String
+  source          String
+  operation       String
+  status          String
+  message         String
+  requestId       String?
+  userId          String?
+  entityType      String?
+  entityId        String?
+  metadata        String?
+  metrics         String?
+  createdAt       DateTime      @default(now())
+
+  @@index([createdAt])
+  @@index([level])
+  @@index([category])
+  @@index([source])
+  @@index([operation])
+  @@index([status])
+  @@index([requestId])
+
+  @@map("operational_events")
+}
+
+// =============================================================================
+// EVAL RUN MODEL - LLM/system evaluation history
+// =============================================================================
+
+/// EvalRun stores production evaluation results for trending and release confidence.
+model EvalRun {
+  id              String        @id @default(cuid())
+  suite           String
+  target          String?
+  evaluator       String
+  status          String        @default("COMPLETED")
+  score           Float?
+  passed          Int           @default(0)
+  failed          Int           @default(0)
+  summary         String?
+  results         String
+  metadata        String?
+  createdAt       DateTime      @default(now())
+
+  @@index([suite])
+  @@index([status])
+  @@index([createdAt])
+
+  @@map("eval_runs")
+}
+
+// =============================================================================
 // SYSTEM CONFIG MODEL - Application configuration
 // =============================================================================
 

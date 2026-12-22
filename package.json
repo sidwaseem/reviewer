@@ -11,6 +11,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "evals": "ts-node --project tsconfig.seed.json scripts/run-evals.ts",
+    "report:production": "ts-node --project tsconfig.seed.json scripts/generate-production-report.ts",
+    "ci:production": "npm run lint && npm run typecheck && npm run build && npm run evals",
     "postinstall": "prisma generate",
     "test": "echo \"Error: no test specified\" && exit 1"
   },

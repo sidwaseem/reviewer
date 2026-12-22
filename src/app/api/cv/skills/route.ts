@@ -1,7 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { aiServiceClient, AIServiceError } from "@/lib/ai-service";
 import { skillsCacheService } from "@/lib/cache";
+import {
+  createRouteContext,
+  createTrackedErrorResponse,
+  cvAnalysisResponseSchema,
+  ensureAiResponseWithinGuardrail,
+  ensureCvIdWithinGuardrail,
+  recordRouteSuccess,
+} from "@/lib/production";
+import { AppError } from "@/lib/utils/errors";
 
 // Helper to map proficiency string to database level
 function mapProficiencyToLevel(proficiency: string): string {
@@ -24,12 +35,23 @@ function mapProficiencyToLevel(proficiency: string): string {
  * Uses the analysis endpoint which includes skills extraction
  */
 export async function POST(request: NextRequest) {
-  try {
-    const { cvId, forceRefresh } = await request.json();
+  const context = createRouteContext(
+    "cv-skills-extract",
+    request.headers.get("x-request-id"),
+  );
 
-    if (!cvId) {
-      return NextResponse.json({ error: "CV ID is required" }, { status: 400 });
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    context.userId = session.user.id;
+
+    const { cvId: rawCvId, forceRefresh } = await request.json();
+    const cvId = ensureCvIdWithinGuardrail(rawCvId);
+    context.entityType = "CV";
+    context.entityId = cvId;
 
     // CACHE CHECK: Look for existing skills extraction
     if (!forceRefresh) {
@@ -37,6 +59,10 @@ export async function POST(request: NextRequest) {
 
       if (cached.hit && cached.data) {
         console.log(`[Skills Extraction] Cache HIT - CV: ${cvId}`);
+        await recordRouteSuccess(context, "CV skills served from cache", {
+          fromCache: true,
+          processedCount: cached.data.skills?.length || 0,
+        });
         return NextResponse.json({
           success: true,
           processedCount: cached.data.skills?.length || 0,
@@ -64,11 +90,19 @@ export async function POST(request: NextRequest) {
     let analysisResult;
     try {
       // Try to get existing analysis first
-      analysisResult = await aiServiceClient.getCVAnalysis(cvId);
+      analysisResult = ensureAiResponseWithinGuardrail(
+        await aiServiceClient.getCVAnalysis(cvId),
+        cvAnalysisResponseSchema,
+        "cv-skills-existing-analysis",
+      );
     } catch {
       // If no analysis exists, trigger one
       console.log(`[Skills Extraction] No existing analysis - triggering analysis`);
-      analysisResult = await aiServiceClient.analyzeCV(cvId);
+      analysisResult = ensureAiResponseWithinGuardrail(
+        await aiServiceClient.analyzeCV(cvId),
+        cvAnalysisResponseSchema,
+        "cv-skills-analysis",
+      );
     }
 
     // Extract skills from analysis result
@@ -151,6 +185,10 @@ export async function POST(request: NextRequest) {
     });
 
     console.log(`[Skills Extraction] Complete - ${processedCount} skills processed`);
+    await recordRouteSuccess(context, "CV skills extracted successfully", {
+      processedCount,
+      fromCache: false,
+    });
 
     return NextResponse.json({
       success: true,
@@ -161,21 +199,16 @@ export async function POST(request: NextRequest) {
       message: "Skills extracted successfully.",
     });
   } catch (error: any) {
-    console.error("Skills Extraction Error:", error);
-
-    // Handle AI Service errors
-    if (error.detail && error.status) {
+    if (error?.detail && error?.status) {
       const aiError = error as AIServiceError;
-      return NextResponse.json(
-        { error: aiError.detail },
-        { status: aiError.status }
+      return createTrackedErrorResponse(
+        new AppError(aiError.detail, aiError.status, "AI_SERVICE_ERROR"),
+        request,
+        context,
       );
     }
 
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return createTrackedErrorResponse(error, request, context);
   }
 }
 
@@ -183,16 +216,28 @@ export async function POST(request: NextRequest) {
  * GET endpoint to retrieve cached skills (no AI, SQL only)
  */
 export async function GET(request: NextRequest) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const cvId = searchParams.get("cvId");
+  const context = createRouteContext(
+    "cv-skills-read",
+    request.headers.get("x-request-id"),
+  );
 
-    if (!cvId) {
-      return NextResponse.json({ error: "CV ID is required" }, { status: 400 });
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    context.userId = session.user.id;
+    const { searchParams } = new URL(request.url);
+    const cvId = ensureCvIdWithinGuardrail(searchParams.get("cvId"));
+    context.entityType = "CV";
+    context.entityId = cvId;
 
     // Get skills directly from database (no AI)
     const skills = await skillsCacheService.getSkillsFromDB(cvId);
+    await recordRouteSuccess(context, "Fetched CV skills from database", {
+      count: skills.length,
+    });
 
     return NextResponse.json({
       success: true,
@@ -208,10 +253,6 @@ export async function GET(request: NextRequest) {
       source: "database",
     });
   } catch (error) {
-    console.error("Skills Retrieval Error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return createTrackedErrorResponse(error, request, context);
   }
 }

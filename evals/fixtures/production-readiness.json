@@ -1,0 +1,155 @@
+[
+  {
+    "id": "cv-analysis-high-quality",
+    "type": "cv-analysis",
+    "input": {
+      "cv_id": "cv_demo_1",
+      "summary": "Senior full-stack engineer with strong experience in TypeScript, React, Node.js, and cloud delivery.",
+      "personal_info": {
+        "name": "Alex Johnson",
+        "email": "alex@example.com",
+        "phone": "+1 555 0100",
+        "location": "London",
+        "linkedin": "linkedin.com/in/alexjohnson",
+        "github": "github.com/alexjohnson",
+        "portfolio": "alexjohnson.dev"
+      },
+      "professional_info": {
+        "work_experience": [
+          {
+            "company": "Acme",
+            "role": "Senior Software Engineer",
+            "duration": "2021-2025",
+            "start_date": "2021-01",
+            "end_date": "2025-06",
+            "achievements": ["Improved API latency by 35%", "Led migration to Next.js"],
+            "technologies": ["TypeScript", "React", "Node.js", "PostgreSQL"]
+          }
+        ],
+        "education": [
+          {
+            "institution": "University of Leeds",
+            "degree": "BSc Computer Science",
+            "field": "Computer Science",
+            "year": "2020",
+            "gpa": null
+          }
+        ],
+        "projects": [],
+        "certifications": ["AWS Certified Developer"]
+      },
+      "skills": {
+        "technical": ["TypeScript", "React", "Node.js"],
+        "soft": ["Leadership", "Communication"],
+        "languages": ["English"],
+        "tools": ["Docker", "GitHub Actions"]
+      },
+      "ats_score": 88,
+      "ats_breakdown": {
+        "keyword_score": 90,
+        "format_score": 84,
+        "completeness_score": 87,
+        "experience_score": 89,
+        "skills_score": 90
+      },
+      "ats_suggestions": ["Add metrics to one project example for stronger impact."],
+      "status": "completed",
+      "created_at": "2026-08-04T10:00:00.000Z"
+    }
+  },
+  {
+    "id": "cv-analysis-needs-improvement",
+    "type": "cv-analysis",
+    "input": {
+      "cv_id": "cv_demo_2",
+      "summary": "Junior developer with internship experience and early-stage backend exposure.",
+      "personal_info": {
+        "name": "Jamie Smith",
+        "email": "jamie@example.com",
+        "phone": null,
+        "location": "Manchester",
+        "linkedin": null,
+        "github": "github.com/jamiesmith",
+        "portfolio": null
+      },
+      "professional_info": {
+        "work_experience": [],
+        "education": [
+          {
+            "institution": "Manchester Metropolitan University",
+            "degree": "BSc Software Engineering",
+            "field": "Software Engineering",
+            "year": "2025",
+            "gpa": null
+          }
+        ],
+        "projects": [],
+        "certifications": []
+      },
+      "skills": {
+        "technical": ["Python"],
+        "soft": ["Teamwork"],
+        "languages": ["English"],
+        "tools": []
+      },
+      "ats_score": 61,
+      "ats_breakdown": {
+        "keyword_score": 55,
+        "format_score": 70,
+        "completeness_score": 60,
+        "experience_score": 58,
+        "skills_score": 62
+      },
+      "ats_suggestions": [
+        "Add one or two quantified project outcomes.",
+        "Include a clearer technical skills section."
+      ],
+      "status": "completed",
+      "created_at": "2026-08-04T10:00:00.000Z"
+    }
+  },
+  {
+    "id": "job-match-ranked-results",
+    "type": "job-match",
+    "input": {
+      "cv_id": "cv_demo_1",
+      "matches": [
+        {
+          "job_id": "job_1",
+          "job_title": "Senior Frontend Engineer",
+          "company": "Northstar",
+          "location": "Remote",
+          "match_score": 92,
+          "skill_score": 95,
+          "experience_score": 90,
+          "education_score": 80,
+          "match_breakdown": {
+            "skills": 95,
+            "experience": 90
+          },
+          "match_reasons": ["Strong React and TypeScript alignment"],
+          "strengths": ["Modern frontend stack", "Delivery leadership"],
+          "gaps": ["Could highlight design systems experience more clearly"]
+        },
+        {
+          "job_id": "job_2",
+          "job_title": "Full Stack Engineer",
+          "company": "Orbit Labs",
+          "location": "London",
+          "match_score": 84,
+          "skill_score": 83,
+          "experience_score": 86,
+          "education_score": 80,
+          "match_breakdown": {
+            "skills": 83,
+            "experience": 86
+          },
+          "match_reasons": ["Good backend and frontend balance"],
+          "strengths": ["API delivery", "Cloud deployment"],
+          "gaps": ["Less direct fintech domain experience"]
+        }
+      ],
+      "total_matches": 2
+    }
+  }
+]

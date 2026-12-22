@@ -5,7 +5,15 @@ import { prisma } from "@/lib/prisma";
 import { extractText } from "@/lib/cv/parser";
 import { aiServiceClient, AIServiceError } from "@/lib/ai-service";
 import { cvCacheService, computeContentHash } from "@/lib/cache";
-import { uploadFile, getStorageStatus } from "@/lib/storage/s3";
+import { uploadFile } from "@/lib/storage/s3";
+import {
+  createRouteContext,
+  createTrackedErrorResponse,
+  ensureTextWithinGuardrail,
+  ensureUploadFileWithinGuardrail,
+  recordRouteSuccess,
+} from "@/lib/production";
+import { AppError } from "@/lib/utils/errors";
 
 /**
  * POST endpoint to upload and parse a CV
@@ -14,6 +22,11 @@ import { uploadFile, getStorageStatus } from "@/lib/storage/s3";
  * 3. Calls Python AI Service for analysis (optional, async)
  */
 export async function POST(request: NextRequest) {
+  const context = createRouteContext(
+    "cv-upload",
+    request.headers.get("x-request-id"),
+  );
+
   try {
     const session = await getServerSession(authOptions);
 
@@ -22,29 +35,12 @@ export async function POST(request: NextRequest) {
     }
 
     const userId = (session.user as any).id;
+    context.userId = userId;
     const formData = await request.formData();
-    const file = formData.get("file") as File;
+    const file = ensureUploadFileWithinGuardrail(formData.get("file") as File | null);
     const forceReparse = formData.get("forceReparse") === "true";
     const autoAnalyze = formData.get("autoAnalyze") !== "false"; // Default true
     const existingCvId = formData.get("cvId") as string | null; // For re-uploading
-
-    if (!file) {
-      return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
-    }
-
-    // Validate file type
-    const validTypes = [
-      "application/pdf",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "text/plain",
-    ];
-
-    if (!validTypes.includes(file.type)) {
-      return NextResponse.json(
-        { error: "Invalid file type. Please upload PDF, DOCX, or TXT." },
-        { status: 400 }
-      );
-    }
 
     // Compute content hash for deduplication
     const contentHash = await computeContentHash(file);
@@ -55,6 +51,12 @@ export async function POST(request: NextRequest) {
 
       if (cached.hit && cached.data) {
         console.log(`[CV Upload] Cache HIT - contentHash: ${contentHash.substring(0, 16)}...`);
+        context.entityType = "CV";
+        context.entityId = cached.data.id;
+        await recordRouteSuccess(context, "CV upload served from content cache", {
+          fromCache: true,
+          cacheKey: cached.cacheKey,
+        });
         return NextResponse.json({
           cvId: cached.data.id,
           text: cached.data.rawText,
@@ -73,13 +75,7 @@ export async function POST(request: NextRequest) {
 
     // Extract text from file
     const text = await extractText(file);
-
-    if (!text || text.trim().length < 50) {
-      return NextResponse.json(
-        { error: "Could not extract sufficient text from the file." },
-        { status: 400 }
-      );
-    }
+    const normalizedText = ensureTextWithinGuardrail(text, "cv-upload");
 
     // Upload file to S3 (with local fallback)
     const storageResult = await uploadFile(fileBuffer, file.name, file.type, userId);
@@ -92,9 +88,15 @@ export async function POST(request: NextRequest) {
 
     // Additional cache check: same text content
     if (!forceReparse) {
-      const textCached = await cvCacheService.getByTextHash(text, userId);
+      const textCached = await cvCacheService.getByTextHash(normalizedText, userId);
       if (textCached.hit && textCached.data) {
         console.log(`[CV Upload] Text Cache HIT`);
+        context.entityType = "CV";
+        context.entityId = textCached.data.id;
+        await recordRouteSuccess(context, "CV upload served from text cache", {
+          fromCache: true,
+          cacheKey: textCached.cacheKey,
+        });
         return NextResponse.json({
           cvId: textCached.data.id,
           text: textCached.data.rawText,
@@ -150,7 +152,7 @@ export async function POST(request: NextRequest) {
           fileSize: file.size,
           mimeType: file.type,
           contentHash,
-          rawText: text,
+          rawText: normalizedText,
           status: "UPLOADED",
           title: file.name.replace(/\.[^/.]+$/, ""),
           parsedData: null, // Clear parsed data
@@ -169,7 +171,7 @@ export async function POST(request: NextRequest) {
           fileSize: file.size,
           mimeType: file.type,
           contentHash,
-          rawText: text,
+          rawText: normalizedText,
           status: "UPLOADED",
           title: file.name.replace(/\.[^/.]+$/, ""), // Remove extension
         },
@@ -191,9 +193,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    context.entityType = "CV";
+    context.entityId = cv.id;
+    await recordRouteSuccess(context, "CV uploaded successfully", {
+      autoAnalyze,
+      analysisCompleted: Boolean(analysisResult),
+      storageLocation: storageResult.location,
+    });
+
     return NextResponse.json({
       cvId: cv.id,
-      text,
+      text: normalizedText,
       status: analysisResult ? "ANALYZED" : "UPLOADED",
       analysis: analysisResult
         ? {
@@ -214,20 +224,15 @@ export async function POST(request: NextRequest) {
         : "CV uploaded successfully. Call /api/cv/analyze to analyze.",
     });
   } catch (error: any) {
-    console.error("CV Upload Error:", error);
-
-    // Handle AI Service errors
-    if (error.detail && error.status) {
+    if (error?.detail && error?.status) {
       const aiError = error as AIServiceError;
-      return NextResponse.json(
-        { error: aiError.detail },
-        { status: aiError.status }
+      return createTrackedErrorResponse(
+        new AppError(aiError.detail, aiError.status, "AI_SERVICE_ERROR"),
+        request,
+        context,
       );
     }
 
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return createTrackedErrorResponse(error, request, context);
   }
 }

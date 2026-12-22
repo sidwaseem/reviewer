@@ -1,0 +1,105 @@
+{
+  "generatedAt": "2026-08-04T10:10:26.156Z",
+  "suite": "production-readiness",
+  "status": "PASSED",
+  "score": 1,
+  "passed": 3,
+  "failed": 0,
+  "passThreshold": 0.8,
+  "results": [
+    {
+      "id": "cv-analysis-high-quality",
+      "type": "cv-analysis",
+      "passed": true,
+      "score": 1,
+      "checks": [
+        {
+          "name": "schema",
+          "passed": true,
+          "detail": "response matched schema"
+        },
+        {
+          "name": "summary",
+          "passed": true,
+          "detail": "summary should be descriptive"
+        },
+        {
+          "name": "ats-score",
+          "passed": true,
+          "detail": "ATS score should be within 0-100"
+        },
+        {
+          "name": "recommendations",
+          "passed": true,
+          "detail": "lower scores should include recommendations"
+        },
+        {
+          "name": "skills",
+          "passed": true,
+          "detail": "analysis should extract at least two skills"
+        }
+      ]
+    },
+    {
+      "id": "cv-analysis-needs-improvement",
+      "type": "cv-analysis",
+      "passed": true,
+      "score": 1,
+      "checks": [
+        {
+          "name": "schema",
+          "passed": true,
+          "detail": "response matched schema"
+        },
+        {
+          "name": "summary",
+          "passed": true,
+          "detail": "summary should be descriptive"
+        },
+        {
+          "name": "ats-score",
+          "passed": true,
+          "detail": "ATS score should be within 0-100"
+        },
+        {
+          "name": "recommendations",
+          "passed": true,
+          "detail": "lower scores should include recommendations"
+        },
+        {
+          "name": "skills",
+          "passed": true,
+          "detail": "analysis should extract at least two skills"
+        }
+      ]
+    },
+    {
+      "id": "job-match-ranked-results",
+      "type": "job-match",
+      "passed": true,
+      "score": 1,
+      "checks": [
+        {
+          "name": "schema",
+          "passed": true,
+          "detail": "response matched schema"
+        },
+        {
+          "name": "count",
+          "passed": true,
+          "detail": "match array length should match total_matches"
+        },
+        {
+          "name": "ranking",
+          "passed": true,
+          "detail": "match results should be ordered by descending score"
+        },
+        {
+          "name": "reasons",
+          "passed": true,
+          "detail": "each match should explain why it was returned"
+        }
+      ]
+    }
+  ]
+}

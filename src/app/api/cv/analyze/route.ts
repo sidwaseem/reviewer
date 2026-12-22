@@ -1,19 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { aiServiceClient, AIServiceError } from "@/lib/ai-service";
 import { createNotification } from "@/lib/notifications";
 import { analysisCacheService } from "@/lib/cache";
+import {
+  createRouteContext,
+  createTrackedErrorResponse,
+  cvAnalysisResponseSchema,
+  ensureAiResponseWithinGuardrail,
+  ensureCvIdWithinGuardrail,
+  recordRouteSuccess,
+} from "@/lib/production";
+import { AppError } from "@/lib/utils/errors";
 
 /**
  * POST endpoint to analyze a CV using the Python AI Service
  */
 export async function POST(request: NextRequest) {
-  try {
-    const { cvId, forceRefresh } = await request.json();
+  const context = createRouteContext(
+    "cv-analyze",
+    request.headers.get("x-request-id"),
+  );
 
-    if (!cvId) {
-      return NextResponse.json({ error: "CV ID is required" }, { status: 400 });
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    context.userId = session.user.id;
+
+    const { cvId: rawCvId, forceRefresh } = await request.json();
+    const cvId = ensureCvIdWithinGuardrail(rawCvId);
+
+    context.entityType = "CV";
+    context.entityId = cvId;
 
     // CACHE CHECK: Look for existing analysis (unless force refresh)
     if (!forceRefresh) {
@@ -21,6 +44,10 @@ export async function POST(request: NextRequest) {
 
       if (cached.hit && cached.data) {
         console.log(`[CV Analysis] Cache HIT - CV: ${cvId}`);
+        await recordRouteSuccess(context, "CV analysis served from cache", {
+          fromCache: true,
+          analysisId: cached.data.id,
+        });
         return NextResponse.json({
           analysis: {
             id: cached.data.id,
@@ -57,7 +84,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Call Python AI Service for analysis
-    const analysisResult = await aiServiceClient.analyzeCV(cvId);
+    const analysisResult = ensureAiResponseWithinGuardrail(
+      await aiServiceClient.analyzeCV(cvId),
+      cvAnalysisResponseSchema,
+      "cv-analysis",
+    );
 
     console.log(`[CV Analysis] Python AI Service complete - Score: ${analysisResult.ats_score}`);
 
@@ -82,6 +113,11 @@ export async function POST(request: NextRequest) {
       actionUrl: `/cv/${cv.id}`,
     });
 
+    await recordRouteSuccess(context, "CV analyzed successfully", {
+      fromCache: false,
+      atsScore: analysisResult.ats_score,
+    });
+
     return NextResponse.json({
       analysis: analysis || {
         cvId,
@@ -101,21 +137,16 @@ export async function POST(request: NextRequest) {
       message: "CV analyzed successfully with Python AI Service.",
     });
   } catch (error: any) {
-    console.error("CV Analysis Error:", error);
-
-    // Handle AI Service errors
-    if (error.detail && error.status) {
+    if (error?.detail && error?.status) {
       const aiError = error as AIServiceError;
-      return NextResponse.json(
-        { error: aiError.detail },
-        { status: aiError.status }
+      return createTrackedErrorResponse(
+        new AppError(aiError.detail, aiError.status, "AI_SERVICE_ERROR"),
+        request,
+        context,
       );
     }
 
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return createTrackedErrorResponse(error, request, context);
   }
 }
 
@@ -123,19 +154,33 @@ export async function POST(request: NextRequest) {
  * GET endpoint to retrieve cached analysis and dashboard metrics (no AI, SQL only)
  */
 export async function GET(request: NextRequest) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const cvId = searchParams.get("cvId");
-    const type = searchParams.get("type") || "dashboard";
+  const context = createRouteContext(
+    "cv-analysis-read",
+    request.headers.get("x-request-id"),
+  );
 
-    if (!cvId) {
-      return NextResponse.json({ error: "CV ID is required" }, { status: 400 });
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    context.userId = session.user.id;
+    const { searchParams } = new URL(request.url);
+    const cvId = ensureCvIdWithinGuardrail(searchParams.get("cvId"));
+    const type = searchParams.get("type") || "dashboard";
+    context.entityType = "CV";
+    context.entityId = cvId;
 
     // Try to get from Python AI service first (for fresh data)
     if (type === "analysis") {
       try {
-        const analysis = await aiServiceClient.getCVAnalysis(cvId);
+        const analysis = ensureAiResponseWithinGuardrail(
+          await aiServiceClient.getCVAnalysis(cvId),
+          cvAnalysisResponseSchema,
+          "cv-analysis-read",
+        );
+        await recordRouteSuccess(context, "Fetched live CV analysis", { type });
         return NextResponse.json({
           success: true,
           analysis,
@@ -149,6 +194,7 @@ export async function GET(request: NextRequest) {
     if (type === "dashboard") {
       // Get dashboard metrics from cached data
       const metrics = await analysisCacheService.getDashboardMetrics(cvId);
+      await recordRouteSuccess(context, "Fetched CV dashboard metrics", { type });
       return NextResponse.json({
         success: true,
         metrics,
@@ -160,6 +206,7 @@ export async function GET(request: NextRequest) {
       // Try Python AI service first
       try {
         const recs = await aiServiceClient.getRecommendations(cvId);
+        await recordRouteSuccess(context, "Fetched CV recommendations", { type, source: "python-ai-service" });
         return NextResponse.json({
           success: true,
           recommendations: recs.recommendations,
@@ -168,6 +215,7 @@ export async function GET(request: NextRequest) {
       } catch {
         // Fall back to database
         const recommendations = await analysisCacheService.getRecommendations(cvId);
+        await recordRouteSuccess(context, "Fetched CV recommendations", { type, source: "database" });
         return NextResponse.json({
           success: true,
           recommendations,
@@ -179,6 +227,7 @@ export async function GET(request: NextRequest) {
     if (type === "all") {
       // Get all cached analyses
       const analyses = await analysisCacheService.getAllForCV(cvId);
+      await recordRouteSuccess(context, "Fetched all cached analyses", { type });
       return NextResponse.json({
         success: true,
         analyses,
@@ -189,6 +238,7 @@ export async function GET(request: NextRequest) {
     // Get specific analysis type
     const cached = await analysisCacheService.get(cvId, type.toUpperCase());
     if (cached.hit && cached.data) {
+      await recordRouteSuccess(context, "Fetched cached analysis by type", { type });
       return NextResponse.json({
         success: true,
         analysis: cached.data,
@@ -201,10 +251,6 @@ export async function GET(request: NextRequest) {
       message: "No cached analysis found",
     });
   } catch (error) {
-    console.error("Analysis Retrieval Error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return createTrackedErrorResponse(error, request, context);
   }
 }

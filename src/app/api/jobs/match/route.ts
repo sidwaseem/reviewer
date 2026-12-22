@@ -4,11 +4,26 @@ import { authOptions } from "@/lib/auth";
 import { aiServiceClient, AIServiceError } from "@/lib/ai-service";
 import { jobMatchCacheService } from "@/lib/cache";
 import { prisma } from "@/lib/prisma";
+import {
+  createRouteContext,
+  createTrackedErrorResponse,
+  ensureAiResponseWithinGuardrail,
+  ensureCvIdWithinGuardrail,
+  ensureTopNWithinGuardrail,
+  jobMatchListResponseSchema,
+  recordRouteSuccess,
+} from "@/lib/production";
+import { AppError } from "@/lib/utils/errors";
 
 /**
  * POST endpoint to match CV against jobs using Python AI Service
  */
 export async function POST(req: NextRequest) {
+  const context = createRouteContext(
+    "jobs-match",
+    req.headers.get("x-request-id"),
+  );
+
   try {
     const session = await getServerSession(authOptions);
 
@@ -16,12 +31,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    context.userId = session.user.id;
     const body = await req.json();
-    const { cvId, topN = 10, forceRefresh } = body;
-
-    if (!cvId) {
-      return NextResponse.json({ error: "CV ID is required" }, { status: 400 });
-    }
+    const cvId = ensureCvIdWithinGuardrail(body.cvId);
+    const topN = ensureTopNWithinGuardrail(body.topN ?? 10);
+    const forceRefresh = body.forceRefresh;
+    context.entityType = "CV";
+    context.entityId = cvId;
 
     // Check cache first (unless force refresh)
     if (!forceRefresh) {
@@ -44,6 +60,10 @@ export async function POST(req: NextRequest) {
           }
         })
 
+        await recordRouteSuccess(context, "Job matches served from cache", {
+          fromCache: true,
+          totalMatches: cachedMatches.length,
+        });
         return NextResponse.json({
           success: true,
           cv_id: cvId,
@@ -58,9 +78,18 @@ export async function POST(req: NextRequest) {
     console.log(`[Job Match] Cache MISS - calling Python AI Service`);
 
     // Call Python AI Service for job matching
-    const matchResult = await aiServiceClient.matchJobs(cvId, topN);
+    const matchResult = ensureAiResponseWithinGuardrail(
+      await aiServiceClient.matchJobs(cvId, topN),
+      jobMatchListResponseSchema,
+      "job-match",
+    );
 
     console.log(`[Job Match] Python AI Service complete - ${matchResult.total_matches} matches`);
+    await recordRouteSuccess(context, "Job matches generated successfully", {
+      fromCache: false,
+      totalMatches: matchResult.total_matches,
+      topN,
+    });
 
     return NextResponse.json({
       success: true,
@@ -69,49 +98,42 @@ export async function POST(req: NextRequest) {
       source: "python-ai-service",
     });
   } catch (error: any) {
-    console.error("Job Match Error:", error);
-
-    // Handle AI Service errors (structured errors from Python service)
     if (error.detail && error.status) {
       const aiError = error as AIServiceError;
-      return NextResponse.json(
-        { error: aiError.detail },
-        { status: aiError.status }
+      return createTrackedErrorResponse(
+        new AppError(aiError.detail, aiError.status, "AI_SERVICE_ERROR"),
+        req,
+        context,
       );
     }
 
     // Handle fetch/network errors
     if (error.cause?.code === "ECONNREFUSED") {
-      return NextResponse.json(
-        {
-          error: "AI service is not available",
-          message: "The job matching service is temporarily unavailable. Please try again in a few moments.",
-          suggestion: "You can view cached matches in the meantime by refreshing the page.",
-        },
-        { status: 503 }
+      return createTrackedErrorResponse(
+        new AppError(
+          "The job matching service is temporarily unavailable. Please try again in a few moments.",
+          503,
+          "AI_SERVICE_UNAVAILABLE",
+        ),
+        req,
+        context,
       );
     }
 
     // Handle timeout errors
     if (error.name === "AbortError" || error.message?.includes("timeout")) {
-      return NextResponse.json(
-        {
-          error: "Request timed out",
-          message: "Job matching is taking longer than expected. This usually happens with complex CVs or many jobs.",
-          suggestion: "Try reducing the number of jobs to match against or contact support if the issue persists.",
-        },
-        { status: 408 }
+      return createTrackedErrorResponse(
+        new AppError(
+          "Job matching is taking longer than expected. Try reducing the number of jobs to match against.",
+          408,
+          "AI_SERVICE_TIMEOUT",
+        ),
+        req,
+        context,
       );
     }
 
-    return NextResponse.json(
-      {
-        error: error.message || "Internal Server Error",
-        message: "An unexpected error occurred during job matching.",
-        suggestion: "Please try again. If the problem persists, contact support with the error details.",
-      },
-      { status: 500 }
-    );
+    return createTrackedErrorResponse(error, req, context);
   }
 }
 
@@ -119,6 +141,11 @@ export async function POST(req: NextRequest) {
  * GET endpoint for cached job matches (no AI needed)
  */
 export async function GET(req: NextRequest) {
+  const context = createRouteContext(
+    "jobs-match-read",
+    req.headers.get("x-request-id"),
+  );
+
   try {
     const session = await getServerSession(authOptions);
 
@@ -126,14 +153,13 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    context.userId = session.user.id;
     const { searchParams } = new URL(req.url);
-    const cvId = searchParams.get("cvId");
+    const cvId = ensureCvIdWithinGuardrail(searchParams.get("cvId"));
     const jobId = searchParams.get("jobId");
     const type = searchParams.get("type") || "matches";
-
-    if (!cvId) {
-      return NextResponse.json({ error: "CV ID is required" }, { status: 400 });
-    }
+    context.entityType = "CV";
+    context.entityId = cvId;
 
     if (type === "recommendations") {
       // Get job recommendations based on stored matches
@@ -150,6 +176,7 @@ export async function GET(req: NextRequest) {
         take: 10,
       });
 
+      await recordRouteSuccess(context, "Fetched job recommendations from cache", { type, count: matches.length });
       return NextResponse.json({
         success: true,
         recommendations: matches.map((m) => ({
@@ -173,6 +200,7 @@ export async function GET(req: NextRequest) {
       });
 
       if (match) {
+        await recordRouteSuccess(context, "Fetched job match gaps", { type, jobId });
         return NextResponse.json({
           success: true,
           gaps: match.gaps ? JSON.parse(match.gaps as string) : [],
@@ -190,6 +218,7 @@ export async function GET(req: NextRequest) {
     if (type === "cached") {
       // Get all cached matches for a CV
       const matches = await jobMatchCacheService.getAllForCV(cvId);
+      await recordRouteSuccess(context, "Fetched cached job matches", { type, count: matches.length });
       return NextResponse.json({
         success: true,
         matches,
@@ -202,6 +231,7 @@ export async function GET(req: NextRequest) {
     if (jobId) {
       const cached = await jobMatchCacheService.get(cvId, jobId);
       if (cached.hit) {
+        await recordRouteSuccess(context, "Fetched cached job match", { type, jobId });
         return NextResponse.json({
           success: true,
           match: cached.data,
@@ -227,6 +257,7 @@ export async function GET(req: NextRequest) {
       orderBy: { overallScore: "desc" },
     });
 
+    await recordRouteSuccess(context, "Fetched job matches from database", { type, count: matches.length });
     return NextResponse.json({
       success: true,
       cv_id: cvId,
@@ -245,10 +276,6 @@ export async function GET(req: NextRequest) {
       source: "database",
     });
   } catch (error: any) {
-    console.error("Error retrieving matches:", error);
-    return NextResponse.json(
-      { error: error.message || "Internal Server Error" },
-      { status: 500 }
-    );
+    return createTrackedErrorResponse(error, req, context);
   }
 }

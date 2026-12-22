@@ -1,0 +1,14 @@
+<VirtualHost *:8080>
+    ServerName localhost
+    DocumentRoot "C:/xampp/htdocs/my-project/frontend"
+
+    <Directory "C:/xampp/htdocs/my-project/frontend">
+        Options Indexes FollowSymLinks
+        AllowOverride All
+        Require all granted
+        DirectoryIndex index.html index.php
+    </Directory>
+
+    ErrorLog "logs/frontend-8080-error.log"
+    CustomLog "logs/frontend-8080-access.log" combined
+</VirtualHost>
