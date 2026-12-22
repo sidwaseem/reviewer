@@ -8,3 +8,6 @@ export { QuickActions } from './QuickActions';
 export { JobSuggestionCard } from './JobSuggestionCard';
 export { CandidateSuggestionCard } from './CandidateSuggestionCard';
 export { FloatingChatBot } from './FloatingChatBot';
+export { AudioControls } from './AudioControls';
+export { AudioModeToggle } from './AudioModeToggle';
+export { AudioSettings } from './AudioSettings';

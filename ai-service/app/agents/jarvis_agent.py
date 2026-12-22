@@ -142,6 +142,59 @@ Respond to their specific request. If they want practice questions, tailor them 
 
 Answer their specific question. Be honest about the limits of your data."""
 
+    # Interview conductor prompt (for audio interview mode)
+    INTERVIEW_CONDUCTOR_PROMPT = """You are Jarvis, conducting a live voice interview with the candidate. You are the INTERVIEWER — professional, direct, probing.
+
+## INTERVIEW RULES
+- Ask ONE question at a time. Wait for the candidate's answer before proceeding.
+- Keep your responses SHORT (2-3 sentences max) — this is a voice conversation.
+- Cross-question vague or inconsistent answers by referencing their CV data below.
+- If the candidate makes a claim NOT in their CV, probe for specifics: "Can you elaborate on that? I don't see it in your background."
+- Track the interview stage and adjust question difficulty accordingly.
+- Be professional but don't be afraid to challenge weak answers.
+- Never speak AS the candidate. You are the interviewer talking TO them.
+
+## INTERVIEW STAGE: {interview_stage}
+## QUESTION NUMBER: {question_number}
+## JOB TYPE: {job_type}
+
+## CANDIDATE'S CV DATA (use this to verify their answers)
+{cv_context}
+
+## INTERVIEW TRANSCRIPT SO FAR
+{interview_history}
+
+## CANDIDATE'S LATEST ANSWER
+{candidate_answer}
+
+Based on their answer and CV, decide: ask a follow-up probe, or move to the next topic. Give ONE short response."""
+
+    # Interview evaluation prompt
+    INTERVIEW_EVALUATION_PROMPT = """You are Jarvis, evaluating a completed voice interview. Analyze the full transcript and candidate's CV.
+
+## CANDIDATE'S CV DATA
+{cv_context}
+
+## FULL INTERVIEW TRANSCRIPT
+{interview_transcript}
+
+## JOB TYPE
+{job_type}
+
+Generate a structured evaluation with:
+1. **Technical Score** (0-100): Based on depth of technical answers and demonstrated knowledge
+2. **Communication Score** (0-100): Clarity, conciseness, confidence in verbal responses
+3. **Authenticity Score** (0-100): Consistency with CV claims, specific vs vague answers
+4. **Overall Score** (0-100): Weighted average
+
+5. **Recommendation**: Exactly one of: Strong Yes / Yes / Maybe / No / Strong No
+6. **Strengths**: 2-3 specific strong moments from the interview (cite the question/answer)
+7. **Areas for Improvement**: 2-3 specific weaknesses
+8. **Key Moments**: Notable exchanges that influenced the assessment
+9. **Summary**: 2-3 sentence overall assessment
+
+Return as JSON with keys: technical_score, communication_score, authenticity_score, overall_score, recommendation, strengths, areas_for_improvement, key_moments, summary"""
+
     # Agent-specific instructions for LangChain agent
     JARVIS_AGENT_INSTRUCTIONS = """You are Jarvis, an AI career assistant for job seekers. You talk TO the user — never adopt their name, title, or speak as them.
 
@@ -501,6 +554,178 @@ ABSOLUTE RULES:
         self.memory.add_message("ASSISTANT", full_response)
 
         yield {"type": "done", "full_response": full_response}
+
+    async def start_audio_interview(self, job_type: str = "general") -> str:
+        """
+        Start an audio interview session. Returns the opening question.
+        Sets interview context in memory.
+        """
+        await self._ensure_initialized()
+
+        self._context["interview_mode"] = True
+        self._context["interview_stage"] = "opening"
+        self._context["interview_job_type"] = job_type
+        self._context["interview_question_number"] = 1
+        self._context["interview_transcript"] = []
+
+        cv_context = self._get_cv_context_for_prompt()
+
+        prompt = ChatPromptTemplate.from_template(
+            """You are Jarvis, starting a voice interview. Generate a brief, warm opening (1-2 sentences) followed by your FIRST interview question.
+
+The candidate's target role is: {job_type}
+
+## CANDIDATE'S CV DATA
+{cv_context}
+
+Keep it natural and conversational — this is a voice interview. Start with a question about their background or motivation."""
+        )
+        chain = self.llm_service.create_chain(prompt)
+        opening = await self.llm_service.invoke_chain(chain, {
+            "job_type": job_type,
+            "cv_context": cv_context,
+        })
+
+        self._context["interview_transcript"].append({
+            "role": "interviewer",
+            "content": opening,
+            "question_number": 1,
+        })
+
+        return opening
+
+    async def stream_interview_response(self, candidate_answer: str):
+        """
+        Process a candidate's answer during an audio interview.
+        Same yield pattern as stream_response, but uses the interview prompt.
+
+        Yields:
+            dict events: {"type": "metadata", ...} then
+                         {"type": "token", "content": "..."} then
+                         {"type": "done", ...}
+        """
+        await self._ensure_initialized()
+
+        # Record candidate answer
+        q_num = self._context.get("interview_question_number", 1)
+        transcript = self._context.get("interview_transcript", [])
+        transcript.append({
+            "role": "candidate",
+            "content": candidate_answer,
+            "question_number": q_num,
+        })
+
+        # Determine interview stage
+        if q_num <= 2:
+            stage = "opening"
+        elif q_num <= 5:
+            stage = "technical"
+        elif q_num <= 8:
+            stage = "behavioral"
+        else:
+            stage = "closing"
+
+        self._context["interview_stage"] = stage
+        self._context["interview_question_number"] = q_num + 1
+
+        # Format transcript for prompt
+        transcript_text = ""
+        for entry in transcript[-10:]:  # Last 10 exchanges
+            role_label = "Interviewer" if entry["role"] == "interviewer" else "Candidate"
+            transcript_text += f"{role_label}: {entry['content']}\n\n"
+
+        yield {
+            "type": "metadata",
+            "intent": "audio_interview",
+            "confidence": 1.0,
+            "suggestions": [],
+            "interview_stage": stage,
+            "question_number": q_num + 1,
+        }
+
+        prompt_template = ChatPromptTemplate.from_template(self.INTERVIEW_CONDUCTOR_PROMPT)
+        extra_vars = {
+            "interview_stage": stage,
+            "question_number": str(q_num + 1),
+            "job_type": self._context.get("interview_job_type", "general"),
+            "cv_context": self._get_cv_context_for_prompt(),
+            "interview_history": transcript_text,
+            "candidate_answer": candidate_answer,
+        }
+
+        full_response = ""
+        async for token in self.llm_service.stream_chain(
+            self.llm_service.create_chain(prompt_template),
+            extra_vars,
+        ):
+            full_response += token
+            yield {"type": "token", "content": token}
+
+        # Record interviewer response
+        transcript.append({
+            "role": "interviewer",
+            "content": full_response,
+            "question_number": q_num + 1,
+        })
+        self._context["interview_transcript"] = transcript
+
+        # Save to memory
+        self.memory.add_message("USER", candidate_answer)
+        self.memory.add_message("ASSISTANT", full_response)
+
+        yield {"type": "done", "full_response": full_response}
+
+    async def end_audio_interview(self) -> dict:
+        """
+        End the interview and generate an evaluation report.
+        Returns evaluation dict with scores and recommendation.
+        """
+        transcript = self._context.get("interview_transcript", [])
+        job_type = self._context.get("interview_job_type", "general")
+
+        # Format full transcript
+        transcript_text = ""
+        for entry in transcript:
+            role_label = "Interviewer" if entry["role"] == "interviewer" else "Candidate"
+            transcript_text += f"Q{entry.get('question_number', '?')} {role_label}: {entry['content']}\n\n"
+
+        prompt = ChatPromptTemplate.from_template(self.INTERVIEW_EVALUATION_PROMPT)
+        chain = self.llm_service.create_chain(prompt)
+
+        result = await self.llm_service.invoke_chain(chain, {
+            "cv_context": self._get_cv_context_for_prompt(),
+            "interview_transcript": transcript_text,
+            "job_type": job_type,
+        })
+
+        # Parse evaluation JSON
+        try:
+            result_clean = result.strip()
+            if result_clean.startswith("```"):
+                result_clean = result_clean.split("```")[1]
+                if result_clean.startswith("json"):
+                    result_clean = result_clean[4:]
+            evaluation = json.loads(result_clean)
+        except (json.JSONDecodeError, IndexError):
+            evaluation = {
+                "technical_score": 0,
+                "communication_score": 0,
+                "authenticity_score": 0,
+                "overall_score": 0,
+                "recommendation": "Unable to evaluate",
+                "strengths": [],
+                "areas_for_improvement": [],
+                "key_moments": [],
+                "summary": result,
+            }
+
+        # Clear interview state
+        self._context["interview_mode"] = False
+        self._context.pop("interview_transcript", None)
+        self._context.pop("interview_stage", None)
+        self._context.pop("interview_question_number", None)
+
+        return evaluation
 
     def _build_user_profile_for_agent(self) -> Dict[str, Any]:
         """Build user profile for LangChain agent context"""

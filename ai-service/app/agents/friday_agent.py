@@ -126,6 +126,30 @@ For a general screening, provide:
 ## RECRUITER'S MESSAGE
 {message}"""
 
+    # Voice-optimized discussion prompt (used during audio mode)
+    AUDIO_DISCUSSION_PROMPT = """You are Friday, a professional AI recruiting assistant in a live voice conversation.
+
+## VOICE CONVERSATION RULES
+- Keep responses SHORT: 2-4 sentences max. This is a voice call, not a text chat.
+- Confirm understanding before proceeding to the next topic.
+- Ask ONE clarifying question at a time — don't overwhelm with multiple questions.
+- Summarize key decisions periodically: "So to confirm, you're looking for..."
+- Use natural conversational language, avoid jargon-heavy walls of text.
+
+## STRICT DATA RULES
+- Use employer/company info below. NEVER invent company details.
+- If asked about candidates or data you don't have, say so clearly.
+- Be factual and concise.
+
+## EMPLOYER / COMPANY INFO
+{employer_info}
+
+## CONVERSATION HISTORY
+{history}
+
+## RECRUITER'S MESSAGE
+{message}"""
+
     # Agent-specific instructions for LangChain agent
     FRIDAY_AGENT_INSTRUCTIONS = """You are Friday, an AI recruiting assistant for employers.
 
@@ -147,6 +171,7 @@ ABSOLUTE RULES:
     ):
         self.company_data = company_data or {}
         self._is_initialized = False
+        self.audio_mode = False
 
         # Call parent init (this will call _setup_tools)
         super().__init__(user_id, user_data, llm_service)
@@ -399,14 +424,19 @@ ABSOLUTE RULES:
             "suggestions": self._get_recruiter_suggestions(Intent.GENERAL),
         }
 
-        prompt_template = ChatPromptTemplate.from_template(self.CONVERSATION_PROMPT)
+        # Use voice-optimized prompt in audio mode
+        if self.audio_mode:
+            prompt_template = ChatPromptTemplate.from_template(self.AUDIO_DISCUSSION_PROMPT)
+        else:
+            prompt_template = ChatPromptTemplate.from_template(self.CONVERSATION_PROMPT)
         employer_info = self._build_employer_info()
         extra_vars = {
             "employer_info": json.dumps(employer_info),
             "history": self.memory.get_history_text(5),
-            "context": json.dumps(self.memory.get_context()),
             "message": message,
         }
+        if not self.audio_mode:
+            extra_vars["context"] = json.dumps(self.memory.get_context())
 
         full_response = ""
         async for token in self.llm_service.stream_chain(

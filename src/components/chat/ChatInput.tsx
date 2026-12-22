@@ -2,11 +2,24 @@
 
 import { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import { Send, Loader2, Paperclip, FileText, X } from 'lucide-react';
-import { AttachmentMetadata } from '@/types/chat';
+import { AttachmentMetadata, ChatMode } from '@/types/chat';
+import { AudioControls } from './AudioControls';
 
 export interface ChatAttachment {
   extractedText: string;
   metadata: AttachmentMetadata;
+}
+
+interface AudioControlState {
+  isListening: boolean;
+  isSpeaking: boolean;
+  isProcessing: boolean;
+  isPlayingResponse: boolean;
+  volume: number;
+  interviewActive?: boolean;
+  interviewStage?: string;
+  questionNumber?: number;
+  error?: string | null;
 }
 
 interface ChatInputProps {
@@ -15,6 +28,12 @@ interface ChatInputProps {
   suggestions?: string[];
   placeholder?: string;
   disabled?: boolean;
+  mode?: ChatMode;
+  audioState?: AudioControlState;
+  onStartListening?: () => void;
+  onStopListening?: () => void;
+  onEndCall?: () => void;
+  onOpenAudioSettings?: () => void;
 }
 
 function formatFileSize(bytes: number): string {
@@ -29,6 +48,12 @@ export function ChatInput({
   suggestions = [],
   placeholder = 'Type a message...',
   disabled = false,
+  mode = 'text',
+  audioState,
+  onStartListening,
+  onStopListening,
+  onEndCall,
+  onOpenAudioSettings,
 }: ChatInputProps) {
   const [message, setMessage] = useState('');
   const [attachment, setAttachment] = useState<ChatAttachment | null>(null);
@@ -152,6 +177,27 @@ export function ChatInput({
   };
 
   const canSend = (message.trim() || attachment) && !isLoading && !disabled;
+
+  // Audio mode: render AudioControls instead of text input
+  if (mode === 'audio' && audioState) {
+    return (
+      <AudioControls
+        isListening={audioState.isListening}
+        isSpeaking={audioState.isSpeaking}
+        isProcessing={audioState.isProcessing}
+        isPlayingResponse={audioState.isPlayingResponse}
+        volume={audioState.volume}
+        onStartListening={onStartListening || (() => {})}
+        onStopListening={onStopListening || (() => {})}
+        onEndCall={onEndCall || (() => {})}
+        onOpenSettings={onOpenAudioSettings || (() => {})}
+        interviewActive={audioState.interviewActive}
+        interviewStage={audioState.interviewStage}
+        questionNumber={audioState.questionNumber}
+        error={audioState.error}
+      />
+    );
+  }
 
   return (
     <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">

@@ -195,3 +195,31 @@ class ErrorResponse(BaseModel):
     """Error response"""
     error: str
     detail: Optional[str] = None
+
+
+# Audio Schemas
+
+class AudioTranscribeResponse(BaseModel):
+    """Response from audio transcription"""
+    text: str
+    language: Optional[str] = None
+    duration_seconds: Optional[float] = None
+
+
+class AudioSynthesizeRequest(BaseModel):
+    """Request to synthesize text to speech"""
+    text: str = Field(..., min_length=1, max_length=5000, description="Text to synthesize")
+    voice: Optional[str] = Field(default=None, description="TTS voice (alloy, echo, fable, onyx, nova, shimmer)")
+
+
+class InterviewEvaluation(BaseModel):
+    """Interview evaluation report"""
+    technical_score: int = Field(..., ge=0, le=100)
+    communication_score: int = Field(..., ge=0, le=100)
+    authenticity_score: int = Field(..., ge=0, le=100)
+    overall_score: int = Field(..., ge=0, le=100)
+    recommendation: str = Field(..., description="Strong Yes / Yes / Maybe / No / Strong No")
+    strengths: List[str] = Field(default_factory=list)
+    areas_for_improvement: List[str] = Field(default_factory=list)
+    key_moments: List[str] = Field(default_factory=list)
+    summary: str = Field(default="")

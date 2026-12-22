@@ -74,6 +74,14 @@ class Settings(BaseSettings):
     # Recommendation Configuration
     MAX_RECOMMENDATIONS: int = 5
 
+    # Audio Configuration
+    OPENAI_TTS_MODEL: str = "tts-1"
+    JARVIS_TTS_VOICE: str = "onyx"
+    FRIDAY_TTS_VOICE: str = "nova"
+    OPENAI_STT_MODEL: str = "whisper-1"
+    AUDIO_MAX_DURATION_SECONDS: int = 120
+    AUDIO_ENABLED: bool = True
+
 
 settings = Settings()
 

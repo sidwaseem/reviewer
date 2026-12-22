@@ -6,13 +6,21 @@ import { AgentAvatar } from './AgentAvatar';
 import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
 import { QuickActions } from './QuickActions';
+import { AudioModeToggle } from './AudioModeToggle';
+import { AudioSettings } from './AudioSettings';
 import { ChatAttachment } from './ChatInput';
+import { useAudioRecorder } from '@/hooks/useAudioRecorder';
+import { useWebSocketAudio } from '@/hooks/useWebSocketAudio';
+import { useBrowserSpeech } from '@/hooks/useBrowserSpeech';
 import {
   AgentType,
+  ChatMode,
+  AudioProvider,
   ChatMessage as ChatMessageType,
   Conversation,
   JobSuggestion,
   CandidateSuggestion,
+  InterviewEvaluation,
   StartConversationResponse,
   SendMessageResponse,
 } from '@/types/chat';
@@ -44,9 +52,216 @@ export function ChatInterface({
   const [candidates, setCandidates] = useState<CandidateSuggestion[]>([]);
   const [isMinimized, setIsMinimized] = useState(false);
 
+  // Audio mode state
+  const [chatMode, setChatMode] = useState<ChatMode>('text');
+  const [audioProvider, setAudioProvider] = useState<AudioProvider>('openai');
+  const [autoListen, setAutoListen] = useState(true);
+  const [showAudioSettings, setShowAudioSettings] = useState(false);
+  const [isAudioProcessing, setIsAudioProcessing] = useState(false);
+  const [isPlayingResponse, setIsPlayingResponse] = useState(false);
+  const [interviewActive, setInterviewActive] = useState(false);
+  const [interviewStage, setInterviewStage] = useState<string | undefined>();
+  const [questionNumber, setQuestionNumber] = useState<number | undefined>();
+  const [audioError, setAudioError] = useState<string | null>(null);
+
+  // Audio playback queue
+  const audioQueueRef = useRef<ArrayBuffer[]>([]);
+  const isPlayingRef = useRef(false);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const streamingConvRef = useRef<string | null>(null);
+  const streamingAudioMsgRef = useRef<string | null>(null);
   const AI_SERVICE_URL = process.env.NEXT_PUBLIC_AI_SERVICE_URL || 'http://localhost:8000';
+
+  // --- Audio playback ---
+  const playAudioQueue = useCallback(async () => {
+    if (isPlayingRef.current || audioQueueRef.current.length === 0) return;
+    isPlayingRef.current = true;
+    setIsPlayingResponse(true);
+
+    while (audioQueueRef.current.length > 0) {
+      const buffer = audioQueueRef.current.shift()!;
+      try {
+        const audioContext = new AudioContext();
+        const audioBuffer = await audioContext.decodeAudioData(buffer.slice(0)); // clone for decoding
+        const source = audioContext.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(audioContext.destination);
+        source.start(0);
+        await new Promise<void>((resolve) => {
+          source.onended = () => resolve();
+        });
+        await audioContext.close();
+      } catch {
+        // If MP3 decode fails, skip this chunk
+      }
+    }
+
+    isPlayingRef.current = false;
+    setIsPlayingResponse(false);
+  }, []);
+
+  // --- WebSocket audio hooks (HD mode) ---
+  const wsAudio = useWebSocketAudio({
+    onTranscription: (text) => {
+      if (!text.trim()) return;
+      // Add user message with audio indicator
+      const userMsg: ChatMessageType = {
+        id: `user-audio-${Date.now()}`,
+        conversationId: conversation?.id || '',
+        role: 'USER',
+        content: text,
+        metadata: { input_mode: 'audio' },
+        createdAt: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, userMsg]);
+      setIsAudioProcessing(true);
+    },
+    onToken: (content) => {
+      setIsAudioProcessing(false);
+      // Create or append to streaming assistant message
+      setMessages((prev) => {
+        const lastMsg = prev[prev.length - 1];
+        if (lastMsg && lastMsg.id === streamingAudioMsgRef.current) {
+          return prev.map((m) =>
+            m.id === streamingAudioMsgRef.current
+              ? { ...m, content: m.content + content }
+              : m
+          );
+        }
+        // Create placeholder
+        const msgId = `assistant-audio-${Date.now()}`;
+        streamingAudioMsgRef.current = msgId;
+        return [...prev, {
+          id: msgId,
+          conversationId: conversation?.id || '',
+          role: 'ASSISTANT' as const,
+          content: content,
+          metadata: { input_mode: 'audio' },
+          createdAt: new Date().toISOString(),
+        }];
+      });
+    },
+    onMetadata: (metadata) => {
+      if (metadata.suggestions) setSuggestions(metadata.suggestions as string[]);
+    },
+    onInterviewState: (state) => {
+      setInterviewActive(!!state.active);
+      setInterviewStage(state.stage as string | undefined);
+      if (state.evaluation) {
+        // Show evaluation as a system message
+        const evalData = state.evaluation as InterviewEvaluation;
+        const evalMsg: ChatMessageType = {
+          id: `eval-${Date.now()}`,
+          conversationId: conversation?.id || '',
+          role: 'ASSISTANT',
+          content: `**Interview Evaluation**\n\n` +
+            `- Technical: ${evalData.technical_score}/100\n` +
+            `- Communication: ${evalData.communication_score}/100\n` +
+            `- Authenticity: ${evalData.authenticity_score}/100\n` +
+            `- **Overall: ${evalData.overall_score}/100**\n` +
+            `- Recommendation: **${evalData.recommendation}**\n\n` +
+            `**Summary:** ${evalData.summary}\n\n` +
+            (evalData.strengths?.length ? `**Strengths:**\n${evalData.strengths.map(s => `- ${s}`).join('\n')}\n\n` : '') +
+            (evalData.areas_for_improvement?.length ? `**Areas for Improvement:**\n${evalData.areas_for_improvement.map(a => `- ${a}`).join('\n')}` : ''),
+          metadata: { interview_evaluation: true },
+          createdAt: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, evalMsg]);
+      }
+    },
+    onAudioChunk: (audioData) => {
+      audioQueueRef.current.push(audioData);
+      playAudioQueue();
+    },
+    onTurnComplete: (messageId) => {
+      setIsAudioProcessing(false);
+      streamingAudioMsgRef.current = null;
+
+      // Update message ID if provided
+      if (messageId) {
+        setMessages((prev) => {
+          const last = prev.findLast(m => m.role === 'ASSISTANT');
+          if (last && last.id.startsWith('assistant-audio-')) {
+            return prev.map(m => m.id === last.id ? { ...m, id: messageId } : m);
+          }
+          return prev;
+        });
+      }
+
+      // Auto-listen after agent finishes
+      if (autoListen && chatMode === 'audio' && audioProvider === 'openai') {
+        // Wait for audio playback to finish, then re-activate mic
+        const waitForPlayback = () => {
+          if (!isPlayingRef.current) {
+            recorder.startListening();
+          } else {
+            setTimeout(waitForPlayback, 200);
+          }
+        };
+        setTimeout(waitForPlayback, 500);
+      }
+    },
+    onError: (message) => {
+      setAudioError(message);
+      setIsAudioProcessing(false);
+    },
+  });
+
+  // --- Audio recorder (HD mode) ---
+  const recorder = useAudioRecorder({
+    silenceThreshold: 0.02,
+    silenceTimeout: 1500,
+    onSpeechEnd: async (blob) => {
+      if (audioProvider === 'openai') {
+        // Send audio to WebSocket
+        await wsAudio.sendAudio(blob);
+      }
+    },
+  });
+
+  // --- Browser Speech (Basic mode) ---
+  const browserSpeech = useBrowserSpeech({
+    onSpeechEnd: async (transcript) => {
+      if (audioProvider !== 'browser' || !transcript.trim()) return;
+      // Send transcribed text through existing SSE pipeline
+      sendMessage(transcript);
+    },
+  });
+
+  // --- Connect/disconnect WebSocket on audio mode change ---
+  useEffect(() => {
+    if (chatMode === 'audio' && audioProvider === 'openai' && conversation?.id) {
+      wsAudio.connect(conversation.id, userId);
+    } else {
+      wsAudio.disconnect();
+    }
+
+    return () => {
+      // Cleanup when switching away from audio or unmounting
+      if (chatMode !== 'audio') {
+        wsAudio.disconnect();
+        recorder.stopListening();
+        browserSpeech.stopListening();
+        browserSpeech.stopSpeaking();
+      }
+    };
+  }, [chatMode, audioProvider, conversation?.id]);
+
+  // Stop audio on conversation change
+  useEffect(() => {
+    if (chatMode === 'audio') {
+      recorder.stopListening();
+      browserSpeech.stopListening();
+      browserSpeech.stopSpeaking();
+      audioQueueRef.current = [];
+      isPlayingRef.current = false;
+      setIsPlayingResponse(false);
+      setIsAudioProcessing(false);
+      setInterviewActive(false);
+      streamingAudioMsgRef.current = null;
+    }
+  }, [initialConversationId]);
 
   // Scroll to bottom on new messages
   const scrollToBottom = useCallback(() => {
@@ -366,6 +581,62 @@ export function ChatInterface({
     }
   };
 
+  // --- Audio mode handlers ---
+  const handleStartListening = useCallback(() => {
+    setAudioError(null);
+    if (audioProvider === 'openai') {
+      recorder.startListening();
+    } else {
+      browserSpeech.startListening();
+    }
+  }, [audioProvider, recorder, browserSpeech]);
+
+  const handleStopListening = useCallback(() => {
+    if (audioProvider === 'openai') {
+      recorder.stopListening();
+    } else {
+      browserSpeech.stopListening();
+    }
+  }, [audioProvider, recorder, browserSpeech]);
+
+  const handleEndCall = useCallback(() => {
+    recorder.stopListening();
+    browserSpeech.stopListening();
+    browserSpeech.stopSpeaking();
+    wsAudio.disconnect();
+    audioQueueRef.current = [];
+    isPlayingRef.current = false;
+    setIsPlayingResponse(false);
+    setIsAudioProcessing(false);
+    setInterviewActive(false);
+    setChatMode('text');
+  }, [recorder, browserSpeech, wsAudio]);
+
+  const handleModeToggle = useCallback((mode: ChatMode) => {
+    if (mode === 'audio' && !conversation) {
+      // Need to create conversation first for WebSocket
+      setAudioError('Start a conversation first, then switch to voice mode.');
+      return;
+    }
+    setChatMode(mode);
+    setShowAudioSettings(false);
+    if (mode === 'text') {
+      recorder.stopListening();
+      browserSpeech.stopListening();
+      browserSpeech.stopSpeaking();
+    }
+  }, [conversation, recorder, browserSpeech]);
+
+  // Speak agent response in browser TTS mode
+  useEffect(() => {
+    if (audioProvider !== 'browser' || chatMode !== 'audio') return;
+    // Watch for the latest assistant message
+    const lastMsg = messages[messages.length - 1];
+    if (lastMsg && lastMsg.role === 'ASSISTANT' && !isLoading && !isStreaming) {
+      browserSpeech.speak(lastMsg.content);
+    }
+  }, [messages.length, isLoading, isStreaming]);
+
   const handleQuickAction = (prompt: string) => {
     sendMessage(prompt);
   };
@@ -413,6 +684,11 @@ export function ChatInterface({
         </div>
 
         <div className="flex items-center gap-1">
+          <AudioModeToggle
+            mode={chatMode}
+            onToggle={handleModeToggle}
+            disabled={isLoading || isStreaming}
+          />
           {!isEmbedded && (
             <button
               onClick={() => setIsMinimized(true)}
@@ -492,16 +768,46 @@ export function ChatInterface({
         )}
       </div>
 
+      {/* Audio Settings Panel */}
+      {showAudioSettings && (
+        <div className="relative">
+          <AudioSettings
+            provider={audioProvider}
+            onProviderChange={setAudioProvider}
+            autoListen={autoListen}
+            onAutoListenChange={setAutoListen}
+            onClose={() => setShowAudioSettings(false)}
+            hasBrowserSTT={browserSpeech.hasSTT}
+          />
+        </div>
+      )}
+
       {/* Input Area */}
       <ChatInput
         onSend={sendMessage}
         isLoading={isLoading || isStreaming}
-        suggestions={suggestions}
+        suggestions={chatMode === 'text' ? suggestions : []}
         placeholder={
           agentType === 'JARVIS'
             ? 'Ask about jobs, careers, interviews...'
             : 'Ask about candidates, outreach, hiring...'
         }
+        mode={chatMode}
+        audioState={chatMode === 'audio' ? {
+          isListening: audioProvider === 'openai' ? recorder.isListening : browserSpeech.isListening,
+          isSpeaking: audioProvider === 'openai' ? recorder.isSpeaking : browserSpeech.isListening,
+          isProcessing: isAudioProcessing,
+          isPlayingResponse: isPlayingResponse || browserSpeech.isSpeaking,
+          volume: recorder.volume,
+          interviewActive,
+          interviewStage,
+          questionNumber,
+          error: audioError || recorder.error,
+        } : undefined}
+        onStartListening={handleStartListening}
+        onStopListening={handleStopListening}
+        onEndCall={handleEndCall}
+        onOpenAudioSettings={() => setShowAudioSettings((prev) => !prev)}
       />
     </div>
   );
